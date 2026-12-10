@@ -49,6 +49,7 @@ npm run tune -- data/openfootball.json [AAAA-MM-DD val] [AAAA-MM-DD prueba] # b�
 npm run backtest:form -- data/openfootball.json [--test=AAAA-MM-DD] # backtest del modelo de forma (formPredict)
 npm run import:csv -- D2,F2 [temporadas]   # descarga única de CSV football-data.co.uk para backtest (cuenta para la política de descargas)
 npm run import:fc -- brazil2,korea1|all    # Football Charts para backtest (gasta cuota diaria; reanudable en data/fc/)
+npm run backtest:ensemble [-- desde prueba] # ensamble over 2.5 con data/bsd (~4 min): ajusta y mide sin fuga
 ```
 
 Mobile (`cd mobile`):
@@ -76,8 +77,8 @@ los partidos que no son candidatos a over 2.5) por tanda, sin repetir
 partidos (`TICKET_COUNT`, `TICKET_MARKET`, `TICKET_LEGS` = 3, 4 (por defecto) o 6; over 1.5 con 6 partidos y
 umbral 0.80 sigue disponible y ahí se excluyen LaLiga y Serie A, `MARKET_BLOCKED`).
 Además, el ticket especial **"La soñadora"** (`dreamerTicket`, `kind: 'dreamer'`):
-8 over 2.5 (≥0.60, también en partidos de API-Football; mismo respaldo de 2 over 1.5
-con ≥0.78 por cada over 2.5 que falte, hasta 16 partidos; migraciones 012 y 017) con partidos que no usan los normales; `TICKET_DREAMER=false` lo
+8 over 2.5 (≥0.67 desde 2026-12-10, antes 0.60; también en partidos de API-Football; mismo respaldo de 2 over 1.5
+con ≥0.82 por cada over 2.5 que falte, hasta 16 partidos; migraciones 012 y 017) con partidos que no usan los normales; `TICKET_DREAMER=false` lo
 apaga. Requiere migración 008; si la base lo rechaza, la tanda se publica sin él.
 "El arriesgado del día" (`kind: 'risky'`) ya no se genera, pero la base y la app
 siguen leyendo tandas antiguas con él. La API liquida según el mercado de cada
@@ -154,6 +155,18 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   ajusta con `bsd_matches` y guarda `bsd_ratings`/`bsd_rating_meta`; generate lo usa para
   la Champions (`BSD_STRENGTH`, `strengthInput` en el partido). Backtest semanal sin fuga:
   Champions o2.5 ≥0.67 69.4% (72) ajuste / 80.7% (88) prueba 2025-26.
+- `src/ensemble.js`: over 2.5 de las ligas BSD = regresión logística fija sobre logit(Poisson del
+  modelo principal), logit(fuerza) y logit(tasa over de la liga) (`ensemble-logit-v1`, `ensembleInput`
+  en el partido). Ajustada con BSD 2023-07/2025-06 y medida en 2025-07/2026-11: ≥0.67 73.9% (483)
+  frente a 69.3% (797) del modelo principal; calibrada. Añade `models`, `consensus` y `category`
+  (A/B/C) a la predicción. Sin fuerza: descarta en `BSD_ENSEMBLE_ONLY` (Bundesliga, Eredivisie,
+  Saudi), si no usa el principal. Over 1.5 sigue con el principal. Bundesliga y Eredivisie salen de
+  football-data (`BSD_REPLACES.fd`, `fdCompetitionsFor`). Probados y descartados: filtro de consenso
+  entre modelos y recorte de goleadas.
+- `src/performance.js` + `GET /api/performance` (sesión, caché 10 min): rendimiento real de todas las
+  selecciones publicadas (falladas incluidas) por mercado, fuente, modelo, rango de probabilidad,
+  mes y liga, con IC de Wilson y diferencia frente a la probabilidad prometida. La app lo muestra en
+  «El análisis» (`lib/performance.dart`).
 - Copas europeas: Champions con el modelo de fuerza y Europa League como respaldo over 1.5;
   Conference **no** entra. Champions (football-data, gratis) probada el 2026-11-21
   con la liga local de cada equipo: ≥0.67 acertó 58.8% (34 sel.) frente a 61% base, sin

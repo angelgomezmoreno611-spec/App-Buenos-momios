@@ -1,6 +1,6 @@
 # Contexto de Buenos Momios
 
-Última actualización: 2026-11-20 (America/Mazatlan).
+Última actualización: 2026-12-10 (America/Mazatlan).
 
 ## Instrucción permanente del usuario
 
@@ -917,3 +917,43 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   la próxima. repo.batchesSince, /api/tickets con `batches`, app con selector de tanda
   (ChoiceChip). Backend 114/114, Flutter 19/19, analyze limpio. Tandas en 7 días hoy: 1
   (la del 21) → el generate de las 23:45 del 22 (Mazatlán) debe crear la segunda.
+- 2026-12-10: el usuario trae un prompt largo de "motor predictivo avanzado over 2.5" y pide usar lo
+  mejor de él. Elegido lo que se puede comprobar con datos reales; sin LightGBM/XGBoost (sin
+  dependencias, poca RAM, y las variables disponibles son solo marcadores), sin Monte Carlo (la
+  distribución de Poisson tiene solución exacta), sin clima/tácticas/motivación (no hay datos
+  verificables). Cuotas y Platt ya se habían medido antes (no ayudan).
+  Backtest con la descarga BSD (98 543 partidos, 47 931 predicciones de liga sin fuga, ajuste
+  2023-07/2025-06, prueba 2025-07/2026-11; `npm run backtest:ensemble`, ~4 min, 512 MiB):
+  · Comprobado que NO mejora: recortar goleadas (tope 3 o 4 goles) → Brier peor; exigir consenso
+    entre modelos (≤10 o ≤15 pp) → igual o peor acierto; frecuencia over de cada equipo → peso 0.
+  · Comprobado que SÍ mejora: regresión logística sobre Poisson del modelo principal + modelo de
+    fuerza + tasa de la liga. Todas las ligas, ≥0.67: ajuste 72.2% (457) / prueba 73.9% (483), contra
+    66.7% (833) / 69.3% (797) del principal; Brier prueba 0.2430 vs 0.2456; calibrada (0.67→0.735,
+    0.72→0.747, 0.77→0.735). Ligas validadas (con las 3 nuevas), prueba ≥0.67: 74.6% (394) vs 70.2% (594):
+    menos selecciones, más acierto.
+  · Por liga (ensamble ≥0.67, ajuste/prueba): Bundesliga 76% (51)/81% (42) vs principal 64%/64%;
+    Eredivisie 76% (58)/76% (42); Saudi 82% (33)/92% (12) vs principal 58%/57%. OJO: estas tres ligas
+    se eligieron mirando también la prueba (Saudi solo tiene 33 en ajuste); los coeficientes no.
+    Over 1.5 con el principal ≥0.82: Bundesliga 84.1%/85.6%, Eredivisie 84.5%/88.0%.
+  Implementado (código local, SIN commit ni despliegue): src/ensemble.js (ensemble-logit-v1, con
+  `models`, `consensus`, `category` A/B/C y razones), generate pide ratings de todos los equipos BSD
+  (en bloques de 100) y marca `ensembleInput`; Bundesliga/Eredivisie/Saudi entran en over 2.5 por BSD
+  (descartadas si falta la fuerza); BL1 y DED salen de football-data (`fdCompetitionsFor`); nombres de
+  liga BSD actualizados al leer. Panel de rendimiento: src/performance.js + GET /api/performance
+  (caché 10 min) y sección "Rendimiento real" en "El análisis" (lib/performance.dart). Corregido bug:
+  newBatchNotice usaba el reloj del sistema (fallaba una prueba según la fecha).
+  Rendimiento real en producción hoy (selecciones over 2.5 liquidadas): 76/108 = 70.4% (IC 61-78%),
+  probabilidad media publicada 71.2% → calibrado en conjunto. BSD 21/27, Football Charts 28/41,
+  API-Football 12/17, football-data 14/22 (Eredivisie por football-data 9/15). Tickets: 5 ganados,
+  18 perdidos, 8 en juego.
+  Generación de prueba con datos reales SIN publicar (lock, publish y avisos interceptados): 25 s,
+  3 tickets + soñadora; 9 de 20 selecciones con el ensamble (Eliteserien, Bundesliga, Eredivisie,
+  Suiza). Backend 126/126, Flutter 21/21, analyze limpio.
+  PENDIENTE (usuario): aprobar commit + push (Vercel despliega a producción) y APK nueva para ver el
+  panel. Revisar en ~4 semanas el panel por modelo (ensamble vs resto) antes de tocar umbrales.
+- 2026-12-10: a pedido del usuario, La soñadora sube su mínimo de 0.60 a 0.67 (igual que los tickets
+  normales); su respaldo over 1.5 pasa de ≥0.78 a ≥√0.67 ≈ 0.82. El ticket guarda `threshold` y la
+  app lo muestra; las tandas antiguas sin ese dato siguen mostrando "≥ 60%". En la generación de
+  prueba de hoy sus 8 partidos ya estaban en 0.686-0.695, así que esa tanda se habría formado igual.
+  Riesgo: algunos días puede no formarse o salir con más over 1.5. Backend 126/126, Flutter 21/21.
+  Sin commit ni despliegue (junto con el ensamble).

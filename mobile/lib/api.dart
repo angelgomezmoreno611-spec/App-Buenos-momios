@@ -69,6 +69,17 @@ class Api {
     return data['batch'] == null ? [] : [Batch(data['batch'] as Json)];
   }
 
+  /// Rendimiento real de lo publicado (aciertos, fallos y probabilidad prometida).
+  Future<Json> performance() async {
+    if (demo) {
+      return {
+        'overall': {'settled': 0},
+        'demo': true,
+      };
+    }
+    return _request('/api/performance');
+  }
+
   Future<List<Batch>> history() async {
     if (demo) {
       final preferences = await SharedPreferences.getInstance();

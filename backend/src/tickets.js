@@ -2,13 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { predict, crossPredict, MODEL_VERSION, MODEL_EVIDENCE } from './model.js';
 import { formPredict, FORM_MIN, FORM_EVIDENCE } from './apifootball.js';
 import { strengthPredict } from './strength.js';
+import { ensemblePredict } from './ensemble.js';
 
 // Partidos de API-Football (traen `formFeatures`) usan el modelo de forma reciente
 // y un umbral más exigente; el resto, el modelo principal con historial.
 const isForm = f => 'formFeatures' in f;
 // Copas marcadas con `crossLeague` (Europa League de BSD): liga local de cada equipo.
 const predictFixture = (f, history, opts) => isForm(f) ? formPredict(f, f.formFeatures, { ...opts, leagueGoals: f.formLeagueGoals })
-  : f.crossLeague ? crossPredict(f, history, opts) : 'strengthInput' in f ? strengthPredict(f, f.strengthInput, opts) : predict(f, history, opts);
+  : f.crossLeague ? crossPredict(f, history, opts) : 'strengthInput' in f ? strengthPredict(f, f.strengthInput, opts)
+  // Ligas de BSD: ensamble (modelo principal + fuerza, logística calibrada) en over 2.5.
+  : 'ensembleInput' in f ? ensemblePredict(f, history, f.ensembleInput, { ...opts, requireStrength: f.requireStrength === true })
+  : predict(f, history, opts);
 const minFor = (f, market, base) => isForm(f) ? Math.max(base, FORM_MIN[market]) : base;
 
 export function dayKey(now = Date.now(), timeZone = 'America/Mazatlan') {
@@ -45,13 +49,13 @@ const AF_BAD_OVER_2_5 = ['af-79', 'af-62', 'af-136', 'af-180', 'af-141', 'af-218
 const AF_BAD_OVER_1_5 = ['af-62', 'af-136', 'af-180', 'af-141', 'af-283', 'af-98', 'af-128'];
 export const MARKET_BLOCKED = Object.freeze({ OVER_1_5: ['PD', 'SA', ...AF_BAD_OVER_1_5], OVER_2_5: AF_BAD_OVER_2_5, OVER_3_5: [] });
 // "La soñadora": un ticket largo de 8 over 2.5 con los partidos que no usan los
-// tickets normales. Mínimo 0.60 por selección, también en partidos de
-// API-Football (backtest principal: ≥0.60 acertó 62.8% en 1956 sel.; backtest:form
-// encogido: 60.6% validación / 63.9% prueba). Ticket ≈ 0.6^8 ≈ 1.7% (1 de cada 60).
-export const DREAMER = Object.freeze({ name: 'La soñadora', market: 'OVER_2_5', picks: 8, min: 0.6 });
+// tickets normales. Mínimo 0.67 por selección (igual que los tickets normales; antes
+// 0.60), también en partidos de API-Football. Backtest principal ≥0.67 ≈ 70%; ensamble
+// BSD ≥0.67 73.9% (483). Ticket ≈ 0.7^8 ≈ 6% (1 de cada 17), suponiendo independencia.
+export const DREAMER = Object.freeze({ name: 'La soñadora', market: 'OVER_2_5', picks: 8, min: 0.67 });
 
 // Con `alt15` (respaldo over 1.5), cada over 2.5 que falte se cambia por 2 over 1.5
-// con probabilidad ≥ √min (≈0.78; 0.79 en partidos de forma): de 8 a 16 partidos.
+// con probabilidad ≥ √min (≈0.82): de 8 a 16 partidos.
 export function dreamerTicket(fixtures, history, { now, usedIds, number, alt15 = null, backupOnly = [] }) {
   const used = new Set(usedIds), { market, picks, min, name } = DREAMER, line = MARKETS[market].line;
   const ranked = fixtures.filter(f => !used.has(f.id) && !MARKET_BLOCKED[market].includes(f.league.id) && !backupOnly.includes(f.league.id))
@@ -59,7 +63,7 @@ export function dreamerTicket(fixtures, history, { now, usedIds, number, alt15 =
     .filter(x => x.prediction.eligible && x.prediction.probability >= min) // su propio mínimo, sin FORM_MIN
     .sort((a, b) => b.prediction.probability - a.prediction.probability || a.match.id.localeCompare(b.match.id))
     .slice(0, picks);
-  const selections = ranked.map(({ match: { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ...match }, prediction }) =>
+  const selections = ranked.map(({ match: { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ensembleInput, requireStrength, ...match }, prediction }) =>
     ({ match, prediction, market, result: 'pending', score: null }));
   const missing = picks - ranked.length;
   if (missing > 0) {
@@ -73,7 +77,8 @@ export function dreamerTicket(fixtures, history, { now, usedIds, number, alt15 =
     if (backup.length < 2 * missing) return null;
     selections.push(...backup);
   }
-  return { id: randomUUID(), number, kind: 'dreamer', name, status: 'pending', selections,
+  // threshold: la app lo muestra (tandas anteriores al 2026-12-10 no lo traen: eran 0.60).
+  return { id: randomUUID(), number, kind: 'dreamer', name, status: 'pending', selections, threshold: min,
     probability: selections.reduce((p, x) => p * x.prediction.probability, 1) };
 }
 
@@ -108,7 +113,7 @@ export function generateBatch(snapshot, { now = Date.now(), timeZone, minProbabi
     if (ticketThresholds && market === 'OVER_2_5' && !MARKET_BLOCKED.OVER_1_5.includes(f.league.id) && !blocked15.includes(f.league.id)) {
       const p15 = predictFixture(f, snapshot.history, { asOf: now, line: MARKETS.OVER_1_5.line });
       if (p15.eligible) {
-        const { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ...match } = f;
+        const { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ensembleInput, requireStrength, ...match } = f;
         alt15.push({ match, prediction: p15, market: 'OVER_1_5', result: 'pending', score: null, form: isForm(f) });
       }
     }
@@ -121,7 +126,7 @@ export function generateBatch(snapshot, { now = Date.now(), timeZone, minProbabi
       rejections.push({ matchId: f.id, reason: prediction.reason ?? 'Probabilidad inferior al umbral' });
       continue;
     }
-    const { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ...match } = f; // no se publican datos internos
+    const { formFeatures, formLeagueGoals, analyzed, crossLeague, cup, strengthInput, ensembleInput, requireStrength, ...match } = f; // no se publican datos internos
     candidates.push({ match, prediction, market, result: 'pending', score: null });
   }
   candidates.sort((a, b) => b.prediction.probability - a.prediction.probability || a.match.id.localeCompare(b.match.id));
@@ -261,10 +266,10 @@ export function waitNotice(nextDay) {
 }
 
 // Aviso de tanda nueva. `previous`: la última tanda; `others`: tandas que siguen en juego.
-export function newBatchNotice(batch, previous = null, timeZone = 'America/Mazatlan', others = []) {
+export function newBatchNotice(batch, previous = null, timeZone = 'America/Mazatlan', others = [], now = Date.now()) {
   const count = batch.tickets.length;
   const won = previous?.tickets.filter(t => t.status === 'won').length ?? 0;
-  const live = others.filter(b => activeTickets(b).length);
+  const live = others.filter(b => activeTickets(b, now).length);
   const before = live.length ? `Sigue en juego tu tanda del ${live.map(b => dm(b.day)).join(' y del ')}. `
     : previous ? (won ? `Tu tanda anterior terminó con ${won} ticket${won > 1 ? 's' : ''} ganado${won > 1 ? 's' : ''}. ` : 'Tus tickets anteriores ya se resolvieron. ') : '';
   if (!count) return { title: 'Sin tickets nuevos por ahora', body: `${before}No hubo partidos con la probabilidad suficiente; mañana se vuelve a intentar.` };

@@ -24,8 +24,10 @@ export function normalizeMatch(row, fetchedAt = new Date().toISOString()) {
   };
 }
 
+export const FD_DEFAULT_COMPETITIONS = 'PL,PD,BL1,SA,FL1,DED,PPL,ELC,BSA';
+
 export class FootballData {
-  constructor({ token, competitions = 'PL,PD,BL1,SA,FL1,DED,PPL,ELC,BSA', fetcher = fetch }) {
+  constructor({ token, competitions = FD_DEFAULT_COMPETITIONS, fetcher = fetch }) {
     if (!token) throw new Error('Falta FOOTBALL_DATA_TOKEN');
     this.token = token; this.fetcher = fetcher;
     this.competitions = [...new Set(competitions.split(',').map(x => x.trim()).filter(Boolean))];

@@ -121,6 +121,9 @@ class Pick {
   };
   double get probability => (prediction['probability'] as num).toDouble();
   List<String> get reasons => List<String>.from(prediction['reasons'] as List);
+
+  /// Nivel A/B/C: solo existe en probabilidades calibradas (ensamble).
+  String? get category => prediction['category'] as String?;
 }
 
 String percent(double p) => '${(p * 100).toStringAsFixed(1)}%';

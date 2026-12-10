@@ -4,7 +4,7 @@ import { lambdaFromOver15, featuresFromHistory } from './apifootball.js';
 import { syncCsv, CSV_LEAGUES, CSV_VALIDATION } from './csvleagues.js';
 import { oldbSnapshot, oldbResults, OLDB_LEAGUES, OLDB_VALIDATION, OLDB_ATTRIBUTION } from './openliga.js';
 import { syncFc, fcBlocked, FC_ATTRIBUTION } from './footballcharts.js';
-import { bsdEvents, bsdBlocked, absencesOf, BSD_CROSS, BSD_STRENGTH, BSD_ATTRIBUTION, BSD_ABSENCE_EXTRA } from './bsd.js';
+import { bsdEvents, bsdBlocked, absencesOf, BSD_CROSS, BSD_STRENGTH, BSD_ENSEMBLE_ONLY, BSD_LEAGUES, BSD_ATTRIBUTION, BSD_ABSENCE_EXTRA } from './bsd.js';
 import { fitStrength } from './strength.js';
 
 const DAY = 86_400_000;
@@ -121,7 +121,9 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       let bsdBackup = [], bsdBlocked15 = [];
       if (bsd?.leagues?.length) {
         const since = now - 400 * DAY;
-        const rows = await Promise.resolve().then(() => repo.bsdMatches(since, { leagues: bsd.leagues })).catch(() => null);
+        // Nombre actual de la liga (las filas guardan el de cuando se descargaron).
+        const rows = await Promise.resolve().then(() => repo.bsdMatches(since, { leagues: bsd.leagues }))
+          .then(list => list.map(m => BSD_LEAGUES[m.league.id] ? { ...m, league: { ...m.league, name: BSD_LEAGUES[m.league.id] } } : m)).catch(() => null);
         if (!rows) snapshot.warnings = [...(snapshot.warnings ?? []), 'Bzzoiro Sports Data no disponible en esta tanda.'];
         else {
           const cross = new Set(bsd.leagues.filter(l => BSD_CROSS.has(l)));
@@ -138,14 +140,21 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
           snapshot.history.push(...[...rows, ...local].filter(m => m.status === 'FINISHED')
             .map(m => ({ ...m, availableAt: new Date(Date.parse(m.kickoff) + 3 * 3_600_000).toISOString() }))
             .filter(m => Date.parse(m.availableAt) <= now));
-          // Champions: modelo de fuerza (ataque/defensa ajustados por el job ratings).
-          const strong = upcoming.filter(m => BSD_STRENGTH.has(m.league.id));
-          const ratings = strong.length ? await Promise.resolve()
-            .then(() => repo.ratings([...new Set(strong.flatMap(m => [m.home.id, m.away.id]))])).catch(() => null) : null;
+          // Fuerza (ataque/defensa ajustados por el job ratings): la Champions usa solo ese
+          // modelo; las ligas, el ensamble (modelo principal + fuerza, src/ensemble.js).
+          const rated = upcoming.filter(m => !cross.has(m.league.id));
+          const teamIds = [...new Set(rated.flatMap(m => [m.home.id, m.away.id]))];
+          let ratings = null;
+          for (let i = 0; i < teamIds.length; i += 100) {
+            const part = await Promise.resolve().then(() => repo.ratings(teamIds.slice(i, i + 100))).catch(() => null);
+            if (!part) { ratings = null; break; }
+            ratings = ratings ? { ...ratings, teams: new Map([...ratings.teams, ...part.teams]) } : part;
+          }
           const strengthInput = m => ratings && { mu: ratings.mu, home: ratings.home, fittedAt: ratings.fittedAt,
             homeTeam: ratings.teams.get(m.home.id), awayTeam: ratings.teams.get(m.away.id) };
           snapshot.fixtures = [...snapshot.fixtures, ...upcoming.map(m => cross.has(m.league.id) ? { ...m, crossLeague: true }
-            : BSD_STRENGTH.has(m.league.id) ? { ...m, strengthInput: strengthInput(m) } : m)];
+            : BSD_STRENGTH.has(m.league.id) ? { ...m, strengthInput: strengthInput(m) }
+            : { ...m, ensembleInput: strengthInput(m), requireStrength: BSD_ENSEMBLE_ONLY.has(m.league.id) })];
           bsdBackup = bsdBlocked('OVER_2_5', bsd.leagues);
           bsdBlocked15 = bsdBlocked('OVER_1_5', bsd.leagues);
           if (upcoming.length) snapshot.warnings = [...(snapshot.warnings ?? []), BSD_ATTRIBUTION];
@@ -163,7 +172,7 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
         publishedId = await repo.publish(batch);
       }
       // Solo se avisa una tanda que se acaba de crear (publish devuelve el id existente si ya había).
-      const notice = publishedId === batch.id ? await notify(`new:${batch.id}`, batch.id, newBatchNotice(batch, latest, timeZone, live)) : null;
+      const notice = publishedId === batch.id ? await notify(`new:${batch.id}`, batch.id, newBatchNotice(batch, latest, timeZone, live, now)) : null;
       return { batchId: publishedId, tickets: batch.tickets.filter(t => t.kind !== 'dreamer').length,
         dreamer: batch.tickets.some(t => t.kind === 'dreamer'), missingMatches: batch.missingMatches, ...(notice ? { notice } : {}) };
     }

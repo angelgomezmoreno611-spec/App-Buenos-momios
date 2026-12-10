@@ -4,6 +4,7 @@ import { dayKey, batchDay, addDays, activeTickets } from './tickets.js';
 import { runJob } from './jobs.js';
 import { runDiscover } from './discover.js';
 import { FootballService } from './football/service.js';
+import { performanceReport } from './performance.js';
 
 const uuid = x => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 function secretEquals(a, b) {
@@ -27,7 +28,7 @@ async function readJson(req) {
 
 export function createApp({ mode = 'live', repo, provider, push, cronSecret, timeZone = 'America/Mazatlan', minProbability = 0.65, allowedOrigin, footballService, csvLeagues = [], market = 'OVER_2_5', legs = 3, maxTickets = 4, evidence = null, openLiga = null, dreamer = false, sameDay = false, days = sameDay ? 1 : null, weeklyMax = 2, ticketThresholds = null, backupOnly = [], fc = null, bsd = null, apiFootball = null }) {
   if (!['live', 'demo'].includes(mode)) throw new Error('DATA_MODE debe ser live o demo');
-  let demo;
+  let demo, performance;
   const send = (res, status, value) => { res.statusCode = status; res.end(JSON.stringify(value)); };
   return async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -52,8 +53,8 @@ export function createApp({ mode = 'live', repo, provider, push, cronSecret, tim
         return send(res, 200, await runJob(kind, { repo, provider, push, timeZone, minProbability, csvLeagues, market, legs, maxTickets, evidence, openLiga, dreamer, days, weeklyMax, ticketThresholds, backupOnly, fc, bsd, afEnabled: Boolean(apiFootball?.key) }));
       }
       const footballRoute = ['/api/football/sources', '/api/football/matches', '/api/football/match'].includes(path);
-      if (!footballRoute && !['/api/tickets', '/api/history', '/api/subscriptions', '/api/devices'].includes(path)) return send(res, 404, { error: 'Ruta no encontrada' });
-      const methods = { '/api/tickets': ['GET'], '/api/history': ['GET', 'POST'], '/api/subscriptions': ['POST'], '/api/devices': ['DELETE'] };
+      if (!footballRoute && !['/api/tickets', '/api/history', '/api/subscriptions', '/api/devices', '/api/performance'].includes(path)) return send(res, 404, { error: 'Ruta no encontrada' });
+      const methods = { '/api/tickets': ['GET'], '/api/performance': ['GET'], '/api/history': ['GET', 'POST'], '/api/subscriptions': ['POST'], '/api/devices': ['DELETE'] };
       if (!(footballRoute ? ['GET'] : methods[path]).includes(req.method)) return send(res, 405, { error: 'Método no permitido' });
       const user = mode === 'demo' ? { id: 'demo' } : await repo.authenticate(req.headers.authorization);
       if (!user) return send(res, 401, { error: 'Inicia sesión para consultar tus tickets' });
@@ -77,6 +78,15 @@ export function createApp({ mode = 'live', repo, provider, push, cronSecret, tim
           batches = recent.filter((b, i) => i === 0 || activeTickets(b, now).length);
         }
         return send(res, 200, { batch, batches: batches ?? (batch ? [batch] : []), message: batch ? null : 'Todavía no se ha publicado ninguna tanda de tickets.' });
+      }
+      if (path === '/api/performance') {
+        if (mode === 'demo') return send(res, 200, { ...performanceReport([]), demo: true });
+        // Caché de 10 minutos: el panel no cambia más rápido que la liquidación.
+        if (!performance || Date.now() - performance.at > 600_000) {
+          const { rows, tickets } = await repo.performanceRows();
+          performance = { at: Date.now(), report: performanceReport(rows, tickets) };
+        }
+        return send(res, 200, performance.report);
       }
       if (path === '/api/history' && req.method === 'GET') {
         if (mode === 'demo') return send(res, 200, { batches: [] });

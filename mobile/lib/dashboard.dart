@@ -9,6 +9,7 @@ import 'notifications.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'updater.dart';
 import 'football_screen.dart';
+import 'performance.dart';
 
 const lime = Color(0xFFC4F566);
 const muted = Color(0xFF9BAAB9);
@@ -392,6 +393,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       children: [
                         Label('OVER ${pick.lineLabel}', color: lime),
                         Label(percent(pick.probability)),
+                        if (pick.category != null)
+                          Label('NIVEL ${pick.category}'),
                         StatusPill(pick.result),
                         if (pick.score != null) Label(pick.score!),
                       ],
@@ -876,6 +879,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         'Resultados confirmados',
         'Un ticket se marca acertado cuando sus ${_batch?.legs ?? 6} partidos finalizan con al menos ${_batch?.goalsNeeded ?? 2} goles. Aplazados y cancelados pasan a revisión.',
       ),
+      const SizedBox(height: 8),
+      const Label('RENDIMIENTO REAL', color: lime),
+      const SizedBox(height: 12),
+      PerformancePanel(load: _api.performance),
+      const _Explanation(
+        '05',
+        'Dos modelos que se revisan',
+        'En las ligas de Bzzoiro, el over 2.5 combina el modelo de la liga con un modelo de fuerza de ataque y defensa. La mezcla se calibró con 47 931 partidos: cuando dice 70%, acertó alrededor de 70-74%.',
+      ),
       Notice(
         _batch?.evidence != null
             ? '${_batch!.evidence!.summary} No es una garantía futura: ${_batch!.legs} selecciones de ${percent(_batch!.evidence!.hitRate)} acertarían juntas ${oneIn(_batch!.evidence!.ticketPicks(_batch!.legs))} veces.'
@@ -979,7 +991,7 @@ class TicketCard extends StatelessWidget {
                 if (ticket.threshold != null)
                   'cada partido ≥ ${percent(ticket.threshold!)}'
                 else if (ticket.isDreamer)
-                  'cada partido ≥ 60%',
+                  'cada partido ≥ 60%', // tandas antiguas sin umbral guardado
               ].join(' · '),
               style: const TextStyle(
                 color: muted,

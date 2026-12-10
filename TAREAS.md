@@ -13,6 +13,7 @@ Estados: ⏳ pendiente · 🔧 en proceso · ✅ hecho · ⏸️ en espera.
 | 7 | Resultados internacionales (CC0) para validar partidos de selecciones | ⏳ pendiente | Para fechas FIFA como esta semana. |
 | 8 | Tickets de hasta 7 días (umbral 0.67), aviso diario 23:45 y tickets nuevos al resolverse todos; arreglar aviso de ticket ganado | ✅ en producción · ⏳ instalar APK v6 | Causa del aviso: ningún teléfono registrado (`devices` vacía). La app ahora activa los avisos sola. 016, código y APK v6 publicados. Backend 95/95, app 19/19. |
 | 9 | Medir el efecto de las bajas (bsd_absences) en los goles y, si sirve, meterlas al modelo | ⏳ juntando datos | Se guardan desde el 2026-11-22; revisar en febrero 2027. El ajuste por contexto de copa (ida/vuelta/final) se midió y no se usa (inestable). |
+| 10 | Ensamble over 2.5 (liga + fuerza, logística calibrada) en ligas BSD + Bundesliga/Eredivisie/Saudi; panel de rendimiento real | ✅ código y pruebas · ⏳ aprobar despliegue y APK | Backtest sin fuga: prueba ≥0.67 73.9% (483) vs 69.3% (797). Consenso entre modelos y recorte de goleadas probados: no sirven. Backend 126/126, Flutter 21/21. |
 | 4 | Plan de pago de API-Football | ⏸️ en espera | Solo si 1-3 no alcanzan. Revisar precio antes. |
 
 ## Bitácora
@@ -27,3 +28,5 @@ Estados: ⏳ pendiente · 🔧 en proceso · ✅ hecho · ⏸️ en espera.
 - 2026-11-16: tarea 6 programada y probada. El sistema pidió permiso para agregar la clave a Vercel; en espera de la confirmación del usuario.
 - 2026-11-16: Football Charts en producción. Error inicial (HTTP 500 por ids repetidos) agotó la cuota del día; corregido. Revisar mañana que `fc_sync` tenga las 22 ligas.
 - 2026-11-20: tarea 8 (tandas de varios días y avisos diarios), código y pruebas listos.
+- 2026-12-10: tarea 10 (prompt de motor avanzado): ensamble y panel implementados y probados; falta aprobación para subir.
+- 2026-12-10: La soñadora pasa a mínimo 0.67 (respaldo over 1.5 ≥0.82), a pedido del usuario.

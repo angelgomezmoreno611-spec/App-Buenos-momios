@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { SupabaseRepository } from './repository.js';
-import { FootballData } from './provider.js';
+import { FootballData, FD_DEFAULT_COMPETITIONS } from './provider.js';
 import { FirebasePush } from './push.js';
 import { FootballHttp } from './football/http.js';
 import { FootballService } from './football/service.js';
@@ -10,6 +10,10 @@ import { OLDB_LEAGUES, defaultOldbLeagues } from './openliga.js';
 import { FC_LEAGUES, FC_BASE } from './footballcharts.js';
 import { BSD_LEAGUES, BSD_BASE, BSD_REPLACES } from './bsd.js';
 import { EVIDENCE } from './model.js';
+
+// football-data.org: las ligas que BSD toma (Bundesliga, Eredivisie) se quitan.
+export const fdCompetitionsFor = (list, bsdLeagues = []) => (list?.trim() || FD_DEFAULT_COMPETITIONS).split(',').map(x => x.trim())
+  .filter(c => c && !bsdLeagues.includes(BSD_REPLACES.fd[c])).join(',');
 
 export function configuredApp(env = process.env) {
   const mode = env.DATA_MODE ?? 'live';
@@ -46,6 +50,7 @@ export function configuredApp(env = process.env) {
       : Object.keys(BSD_LEAGUES);
   if (bsdLeagues.some(l => !BSD_LEAGUES[l])) throw new Error('BSD_COMPETITIONS contiene una liga no compatible');
   const takenByBsd = (map, code) => bsdLeagues.includes(map[code]);
+  const fdCompetitions = fdCompetitionsFor(env.FOOTBALL_COMPETITIONS, bsdLeagues);
   // Ligas de football-data.co.uk (CSV): "none" las desactiva.
   // En over 2.5 también se cargan las ligas validadas solo en over 1.5, pero únicamente
   // como respaldo over 1.5 (`backupOnly`): nunca entran como over 2.5.
@@ -96,7 +101,7 @@ export function configuredApp(env = process.env) {
     if (!env.FOOTBALL_DATA_TOKEN?.trim()) {
       throw Object.assign(new Error('Falta FOOTBALL_DATA_TOKEN para consultar partidos'), { status: 503 });
     }
-    return football ??= new FootballData({ token: env.FOOTBALL_DATA_TOKEN.trim(), competitions: env.FOOTBALL_COMPETITIONS,
+    return football ??= new FootballData({ token: env.FOOTBALL_DATA_TOKEN.trim(), competitions: fdCompetitions,
       fetcher: async (url, options) => Response.json(await footballHttp.get('football-data', url, options.headers)) });
   };
   return createApp({ ...common, csvLeagues, openLiga, market, legs, minProbability, ticketThresholds, backupOnly, fc, bsd,

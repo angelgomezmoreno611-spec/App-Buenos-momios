@@ -45,6 +45,19 @@ export class SupabaseRepository {
     return batch;
   }
   async publish(batch) { return this.rpc('publish_batch', { p_batch: batch }); }
+  // Datos del panel de rendimiento: cada selección con su probabilidad publicada, su
+  // resultado y la liga (del payload de la tanda). Últimas 150 tandas.
+  async performanceRows() {
+    const [batches, selections, tickets] = await Promise.all([
+      this.request('batches?select=payload&order=day.desc&limit=150'),
+      this.request('selections?select=match_id,market,result,kickoff,probability:prediction->>probability,model:prediction->>modelVersion&order=kickoff.desc&limit=10000'),
+      this.request('tickets?select=status,kind&limit=10000')
+    ]);
+    const league = new Map();
+    for (const b of batches) for (const t of b.payload?.tickets ?? []) for (const x of t.selections ?? []) league.set(x.match?.id, x.match?.league?.name);
+    return { tickets, rows: selections.map(r => ({ matchId: r.match_id, market: r.market, result: r.result, kickoff: new Date(r.kickoff).toISOString(),
+      probability: r.probability == null ? null : Number(r.probability), modelVersion: r.model ?? null, league: league.get(r.match_id) ?? null })) };
+  }
   // Tandas desde un día (AAAA-MM-DD), la más reciente primero.
   async batchesSince(day) {
     const rows = await this.request(`batches?day=gte.${encodeURIComponent(day)}&select=day&order=day.desc&limit=20`);
