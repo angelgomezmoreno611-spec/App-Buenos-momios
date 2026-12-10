@@ -959,4 +959,4 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   Sin commit ni despliegue (junto con el ensamble).
 - 2026-12-10: con aprobación del usuario, commit 20ba7b0 y push a main; Vercel desplegó a producción
   (Ready). Comprobado: /api/performance responde 401 sin sesión (ruta nueva activa). El ensamble y
-  La soñadora a 0.67 aplican desde el próximo generate (23:45). PENDIENTE: APK nueva para ver el panel.
+  La soñadora a 0.67 aplican desde el próximo generate (23:45). APK v8 publicada (release app-v8, con el panel); falta que el usuario la instale con "Actualizar".
