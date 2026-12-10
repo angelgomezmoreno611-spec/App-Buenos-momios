@@ -86,7 +86,15 @@ export class SupabaseRepository {
     return this.request(`devices?user_id=eq.${userId}&token=eq.${encodeURIComponent(token)}`, { method: 'DELETE' });
   }
   async pendingMatches(now = Date.now()) {
-    return this.request(`selections?result=in.(pending,review)&kickoff=lte.${encodeURIComponent(new Date(now).toISOString())}&select=match_id,market&order=kickoff.asc&limit=1000`);
+    return this.request(`selections?result=in.(pending,review)&kickoff=lte.${encodeURIComponent(new Date(now).toISOString())}&select=match_id,market,result,kickoff,batch_id&order=kickoff.asc&limit=1000`);
+  }
+  // Datos de cada partido publicado (nombres, hora), sacados del payload de sus tandas.
+  async selectionMatches(batchIds) {
+    const out = new Map();
+    if (!batchIds.length) return out;
+    const rows = await this.request(`batches?id=in.(${batchIds.map(encodeURIComponent).join(',')})&select=payload`);
+    for (const b of rows) for (const t of b.payload?.tickets ?? []) for (const x of t.selections ?? []) if (x.match?.id) out.set(x.match.id, x.match);
+    return out;
   }
   async applyResults(results) { return this.rpc('apply_results', { p_results: results }); }
   async storedSeasons() {
@@ -240,6 +248,12 @@ export class SupabaseRepository {
     return { id: r.id, league: { id: r.league, name: r.league_name }, cup: r.cup, neutral: Boolean(r.neutral), kickoff: new Date(r.kickoff).toISOString(),
       status: r.status, home: { id: r.home_id, name: r.home_name }, away: { id: r.away_id, name: r.away_name },
       homeGoals: r.home_goals, awayGoals: r.away_goals };
+  }
+  // Respaldo de liquidación: partidos de BSD alrededor de una hora (todas las competiciones).
+  async bsdNear(at, ms) {
+    const iso = t => encodeURIComponent(new Date(t).toISOString());
+    const rows = await this.request(`bsd_matches?kickoff=gte.${iso(at - ms)}&kickoff=lte.${iso(at + ms)}&select=*&limit=2000`);
+    return rows.map(r => this.#bsdRow(r));
   }
   // Partidos desde `since`: de las ligas dadas o, con `teams`, de esos equipos (sin copas).
   async bsdMatches(since, { leagues, teams } = {}) {

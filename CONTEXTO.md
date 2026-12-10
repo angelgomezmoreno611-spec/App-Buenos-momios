@@ -960,3 +960,15 @@ No se dejaron servidores activos ni se desplegó el proyecto.
 - 2026-12-10: con aprobación del usuario, commit 20ba7b0 y push a main; Vercel desplegó a producción
   (Ready). Comprobado: /api/performance responde 401 sin sesión (ruta nueva activa). El ensamble y
   La soñadora a 0.67 aplican desde el próximo generate (23:45). APK v8 publicada (release app-v8, con el panel); falta que el usuario la instale con "Actualizar".
+- 2026-12-10: a pedido del usuario, reset de tickets activos: borrada la tanda del 05/12 completa
+  (incluida La soñadora que ganó 8/8; copia en backend/data/backup-tanda-2026-12-05.json, 600) y
+  publicada ya la tanda del 11/12 (la de las 23:45; generada con la hora simulada 06:45 UTC, aviso
+  encolado y enviado después con la hora real: sent 1). 3 tickets, partidos 11/12 al 13/12; La
+  soñadora no se formó con el mínimo 0.67. El generate de las 23:45 encontrará la tanda del día.
+- 2026-12-10: partidos que no se liquidaban (18 pendientes, algunos de hace ~4 semanas). Causas
+  comprobadas: ligas que pasaron a BSD dejaron de actualizarse en su fuente vieja (CSV SWZ/NOR, FC
+  national), aplazados jugados otro día (Eerste Divisie), Football Charts sin resultado (Regionalliga
+  Nord, Tweede Divisie) y API-Football suspendida. Arreglo: settleFallback (BSD por nombres de
+  equipos, aplazado → revisión, 3 días sin resultado → revisión). Prueba en seco con la base real:
+  4 con resultado (Lausanne-Vaduz 2-2, Aalesund-Rosenborg 2-2, Carlisle-Tamworth 1-2 ganados; Forest
+  Green-Southend 0-2 perdido) y el resto a revisión. 130/130. Subido con aprobación del usuario.

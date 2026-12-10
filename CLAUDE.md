@@ -163,6 +163,9 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   Saudi), si no usa el principal. Over 1.5 sigue con el principal. Bundesliga y Eredivisie salen de
   football-data (`BSD_REPLACES.fd`, `fdCompetitionsFor`). Probados y descartados: filtro de consenso
   entre modelos y recorte de goleadas.
+- `src/fallback.js` + `settleFallback` (jobs.js): lo que su fuente no liquida se busca en `bsd_matches`
+  por nombres de equipos (±36 h, `sameTeam`); aplazado/cancelado en BSD → revisión; sin resultado en
+  ninguna fuente 3 días después del inicio → revisión (se corrige sola si aparece después).
 - `src/performance.js` + `GET /api/performance` (sesión, caché 10 min): rendimiento real de todas las
   selecciones publicadas (falladas incluidas) por mercado, fuente, modelo, rango de probabilidad,
   mes y liga, con IC de Wilson y diferencia frente a la probabilidad prometida. La app lo muestra en

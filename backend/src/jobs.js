@@ -1,6 +1,7 @@
 import { generateBatch, batchDay, addDays, resultOf, DREAMER, activeTickets, statusNoticeAll, waitNotice, newBatchNotice } from './tickets.js';
 import { deliverNotifications } from './push.js';
 import { lambdaFromOver15, featuresFromHistory } from './apifootball.js';
+import { findSameMatch, STALE_MS, NEAR_MS } from './fallback.js';
 import { syncCsv, CSV_LEAGUES, CSV_VALIDATION } from './csvleagues.js';
 import { oldbSnapshot, oldbResults, OLDB_LEAGUES, OLDB_VALIDATION, OLDB_ATTRIBUTION } from './openliga.js';
 import { syncFc, fcBlocked, FC_ATTRIBUTION } from './footballcharts.js';
@@ -218,6 +219,10 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
         const matches = await provider.results(ids.slice(i, i + 50));
         results.push(...matches.map(m => ({ matchId: m.id, ...resultOf(m, marketOf.get(m.id)) })));
       }
+      // Respaldo: lo que su fuente no resolvió se busca en BSD por nombres de equipos; sin
+      // resultado 3 días después del inicio pasa a revisión (src/fallback.js).
+      const fallback = await settleFallback(repo, pending, results, now).catch(error => ({ results: [], error: error.message }));
+      results.push(...fallback.results);
       if (results.length) await repo.applyResults(results);
       // Los avisos de ticket ganado se crean al liquidar: se envían aquí mismo. El cron
       // momios-notify falla desde pg_net ("Error in the HTTP2 framing layer") y queda de respaldo.
@@ -225,7 +230,8 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       if (results.length && push?.configured) {
         notified = await deliverNotifications(repo, push, deadline).catch(error => ({ error: error.message }));
       }
-      return { checked: results.length, remaining: Math.max(0, all.length - results.length), ...(notified ? { notified } : {}) };
+      return { checked: results.length, remaining: Math.max(0, all.length - results.length), ...(notified ? { notified } : {}),
+        ...(fallback.results.length || fallback.error ? { fallback: { found: fallback.found ?? 0, review: fallback.review ?? 0, ...(fallback.error ? { error: fallback.error } : {}) } } : {}) };
     }
     if (kind === 'history') {
       const stored = new Set(await repo.storedSeasons());
@@ -309,4 +315,28 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
     if (kind === 'notify') return deliverNotifications(repo, push, deadline);
     throw new Error('Tarea desconocida');
   } finally { await repo.releaseLock(owner); }
+}
+
+// Respaldo de settle. `pending`: filas de repo.pendingMatches; `results`: lo ya resuelto.
+export async function settleFallback(repo, pending, results, now, { maxLookups = 40 } = {}) {
+  const done = new Set(results.filter(r => r.result !== 'pending').map(r => r.matchId));
+  const open = pending.filter(x => !done.has(x.match_id) && x.kickoff && Date.parse(x.kickoff) < now - 3 * 3_600_000);
+  if (!open.length || !repo.selectionMatches || !repo.bsdNear) return { results: [] };
+  const info = await repo.selectionMatches([...new Set(open.map(x => x.batch_id).filter(Boolean))]);
+  const out = [];
+  let found = 0, review = 0, lookups = 0;
+  for (const x of open) {
+    const match = info.get(x.match_id);
+    let hit = null;
+    // Partidos de BSD ya los resolvió bsdResults; los demás, por nombres (máx. maxLookups consultas).
+    if (match && !x.match_id.startsWith('bsd-') && lookups < maxLookups) {
+      lookups++;
+      hit = findSameMatch(match, await repo.bsdNear(Date.parse(x.kickoff), NEAR_MS));
+    }
+    const r = hit ? resultOf(hit, x.market ?? 'OVER_2_5') : null;
+    if (r && r.result !== 'pending') { out.push({ matchId: x.match_id, ...r }); found++; continue; }
+    // Sin resultado en ninguna fuente tras 3 días: a revisión (si ya lo está, no se toca).
+    if (x.result === 'pending' && Date.parse(x.kickoff) < now - STALE_MS) { out.push({ matchId: x.match_id, result: 'review', score: null }); review++; }
+  }
+  return { results: out, found, review };
 }
