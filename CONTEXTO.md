@@ -957,3 +957,6 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   prueba de hoy sus 8 partidos ya estaban en 0.686-0.695, así que esa tanda se habría formado igual.
   Riesgo: algunos días puede no formarse o salir con más over 1.5. Backend 126/126, Flutter 21/21.
   Sin commit ni despliegue (junto con el ensamble).
+- 2026-12-10: con aprobación del usuario, commit 20ba7b0 y push a main; Vercel desplegó a producción
+  (Ready). Comprobado: /api/performance responde 401 sin sesión (ruta nueva activa). El ensamble y
+  La soñadora a 0.67 aplican desde el próximo generate (23:45). PENDIENTE: APK nueva para ver el panel.
