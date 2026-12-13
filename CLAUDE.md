@@ -136,7 +136,8 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   partidos del día de la próxima tanda (desde las 19:00 locales, los de mañana). IDs `af-`. `AF_DISCOVERY=false` lo apaga. Uso diario en `af_usage`.
 - `src/footballcharts.js`: Football Charts (clave gratis `FOOTBALL_CHARTS_KEY`, 200/día,
   uso personal con atribución). Job `fc` (migración 014, 2 veces al día, ≤10 ligas por
-  vuelta, tabla `fc_matches` de la 013); generate calcula la forma con sus resultados
+  vuelta, tabla `fc_matches` de la 013; la 021 añade 19:08 y 22:08 UTC, donde solo entran ligas con
+  selecciones publicadas terminadas hace >2 h sin liquidar, que también saltan la regla de 10 h); generate calcula la forma con sus resultados
   (`featuresFromHistory`) y respeta `FC_VALIDATION` por mercado; settle lee la tabla
   (por id o por equipos ±1 día). Sus ligas cuentan como cubiertas para API-Football
   (sin duplicados). IDs `fc-`. `FC_COMPETITIONS` (`none` desactiva).

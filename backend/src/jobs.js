@@ -264,8 +264,15 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       // sincronizadas hace más tiempo primero; ninguna antes de 10 h). 2 consultas por liga.
       if (!fc?.key || !fc.leagues?.length) return { skipped: true, reason: 'Sin clave o ligas de Football Charts' };
       const times = await repo.fcSyncTimes();
-      const due = fc.leagues.filter(l => !(times.get(l) > now - 10 * 3_600_000))
-        .sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0)).slice(0, fc.perRun ?? 10);
+      // Ligas con selecciones publicadas que ya deberían haber terminado (inicio hace 2 h a
+      // 3 días) y sin sincronizar desde entonces (o hace más de 3 h si aún no había
+      // resultado): van primero aunque no hayan pasado 10 h.
+      const pending = repo.pendingMatches ? await repo.pendingMatches(now - 2 * 3_600_000).catch(() => []) : [];
+      const awaited = new Set(fc.leagues.filter(l => pending.some(p => p.match_id.startsWith(`fc-${l}-20`)
+        && Date.parse(p.kickoff) > now - 3 * DAY
+        && !(times.get(l) > Math.max(Date.parse(p.kickoff) + 2 * 3_600_000, now - 3 * 3_600_000)))));
+      const due = fc.leagues.filter(l => awaited.has(l) || !(times.get(l) > now - 10 * 3_600_000))
+        .sort((a, b) => (awaited.has(b) - awaited.has(a)) || (times.get(a) ?? 0) - (times.get(b) ?? 0)).slice(0, fc.perRun ?? 10);
       if (!due.length) return { skipped: true, reason: 'Todas las ligas están al día' };
       const catalog = (await fc.get('/leagues/')).leagues;
       if (!Array.isArray(catalog) || !catalog.length) throw new Error('Football Charts no devolvió el catálogo de ligas');

@@ -1,6 +1,6 @@
 # Contexto de Buenos Momios
 
-Última actualización: 2026-12-10 (America/Mazatlan).
+Última actualización: 2026-12-12 (America/Mazatlan).
 
 ## Instrucción permanente del usuario
 
@@ -972,3 +972,10 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   equipos, aplazado → revisión, 3 días sin resultado → revisión). Prueba en seco con la base real:
   4 con resultado (Lausanne-Vaduz 2-2, Aalesund-Rosenborg 2-2, Carlisle-Tamworth 1-2 ganados; Forest
   Green-Southend 0-2 perdido) y el resto a revisión. 130/130. Subido con aprobación del usuario.
+- 2026-12-12: el usuario vio partidos terminados sin resultado. Comprobado en la base (18:29
+  Mazatlán): los 10 pendientes eran de Football Charts (7 Tweede Divisie, Hemel-Braintree, Winterthur-
+  Kriens), `TIMED` en fc_matches; la última sincronización de esas ligas fue a las 15:08 UTC, antes de
+  que terminaran, y BSD no cubre esas ligas (el respaldo no los encuentra). Arreglo: el job fc pone
+  primero las ligas con selecciones terminadas hace >2 h (y <3 días) sin sincronizar desde entonces
+  (o hace >3 h), aunque no hayan pasado 10 h; migración 021 añade vueltas a las 19:08 y 22:08 UTC.
+  131/131. Dry-run de la 021 correcto.

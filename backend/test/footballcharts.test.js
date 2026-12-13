@@ -51,6 +51,27 @@ test('job fc: reparte ligas por antigüedad, respeta 10 h y guarda resultados y 
   assert.equal((await runJob('fc', { repo, now, fc: null })).skipped, true);
 });
 
+test('job fc: ligas con partidos publicados ya terminados se actualizan antes de 10 h', async () => {
+  const now = Date.parse('2026-12-12T19:08:00Z'), H = 3_600_000, marked = [];
+  const times = new Map([['holland3', now - 4 * H], ['swiss2', now - 4 * H], ['south', now - 4 * H], ['holland2', now - 4 * H], ['estonia', now - 20 * H]]);
+  const pending = [
+    { match_id: 'fc-holland3-2026-12-12-hfc-spakenburg', kickoff: '2026-12-12T13:00:00Z' },  // terminó después de la última vuelta
+    { match_id: 'fc-swiss2-2026-12-12-winterthur-kriens', kickoff: '2026-12-12T17:30:00Z' }, // todavía en juego (<2 h)
+    { match_id: 'fc-south-2026-12-08-a-b', kickoff: '2026-12-08T15:00:00Z' },                // más de 3 días: queda a la revisión
+    { match_id: 'bsd-1', kickoff: '2026-12-12T13:00:00Z' }];
+  const repo = { acquireLock: async () => 'l', releaseLock: async () => {}, fcSyncTimes: async () => times,
+    pendingMatches: async before => pending.filter(p => Date.parse(p.kickoff) <= before),
+    storeFcMatches: async () => {}, markFcSync: async l => marked.push(...l) };
+  const get = async path => path === '/leagues/' ? { leagues: Object.keys(FC_LEAGUES).map(league => ({ league, seasons: ['2026'] })) } : { matches: [] };
+  const fc = { key: 'k', leagues: ['estonia', 'holland2', 'holland3', 'swiss2', 'south'], perRun: 5, get };
+  assert.deepEqual((await runJob('fc', { repo, now, fc })).synced, ['holland3', 'estonia']); // la esperada primero
+  // Ya sincronizada tras el partido y hace menos de 3 h: no se repite; después de 3 h, sí.
+  times.set('holland3', now - 1 * H);
+  assert.deepEqual((await runJob('fc', { repo, now, fc })).synced, ['estonia']);
+  times.set('holland3', now - 3.5 * H + 6 * H); // vuelta 6 h después sin resultado aún
+  assert.ok((await runJob('fc', { repo, now: now + 6 * H, fc })).synced.includes('holland3'));
+});
+
 test('generate usa Football Charts con forma propia y respeta el mercado de cada liga', async () => {
   const now = Date.parse('2026-11-16T15:00:00Z'), full = demoSnapshot(now);
   const rows = [];
