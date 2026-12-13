@@ -1,4 +1,4 @@
-import { generateBatch, batchDay, addDays, resultOf, DREAMER, activeTickets, statusNoticeAll, waitNotice, newBatchNotice } from './tickets.js';
+import { generateBatch, batchDay, addDays, resultOf, voidPostponed, DREAMER, activeTickets, statusNoticeAll, waitNotice, newBatchNotice } from './tickets.js';
 import { deliverNotifications } from './push.js';
 import { lambdaFromOver15, featuresFromHistory } from './apifootball.js';
 import { findSameMatch, STALE_MS, NEAR_MS } from './fallback.js';
@@ -223,6 +223,9 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       // resultado 3 días después del inicio pasa a revisión (src/fallback.js).
       const fallback = await settleFallback(repo, pending, results, now).catch(error => ({ results: [], error: error.message }));
       results.push(...fallback.results);
+      // Aplazado/cancelado sin jugarse 48 h después de su hora: anulado (el ticket se decide con los demás).
+      const kickoffOf = new Map(pending.map(x => [x.match_id, Date.parse(x.kickoff)]));
+      results.splice(0, results.length, ...voidPostponed(results, kickoffOf, now));
       if (results.length) await repo.applyResults(results);
       // Los avisos de ticket ganado se crean al liquidar: se envían aquí mismo. El cron
       // momios-notify falla desde pg_net ("Error in the HTTP2 framing layer") y queda de respaldo.
@@ -230,7 +233,8 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       if (results.length && push?.configured) {
         notified = await deliverNotifications(repo, push, deadline).catch(error => ({ error: error.message }));
       }
-      return { checked: results.length, remaining: Math.max(0, all.length - results.length), ...(notified ? { notified } : {}),
+      const voided = results.filter(r => r.result === 'void').length;
+      return { checked: results.length, remaining: Math.max(0, all.length - results.length), ...(voided ? { voided } : {}), ...(notified ? { notified } : {}),
         ...(fallback.results.length || fallback.error ? { fallback: { found: fallback.found ?? 0, review: fallback.review ?? 0, ...(fallback.error ? { error: fallback.error } : {}) } } : {}) };
     }
     if (kind === 'history') {

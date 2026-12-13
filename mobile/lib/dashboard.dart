@@ -408,6 +408,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                           style: const TextStyle(color: muted, height: 1.5),
                         ),
                       ),
+                    if (pick.result == 'void')
+                      const Text(
+                        'Partido aplazado o cancelado que no se jugó en 48 h: queda anulado y el ticket se decide con los demás partidos.',
+                        style: TextStyle(color: muted),
+                      ),
                     if (pick.result == 'review')
                       const Text(
                         'Aplazamiento, cancelación o marcador incompleto: revisar las reglas de la casa de apuestas.',
@@ -1041,9 +1046,11 @@ class TicketCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            pick.score == null
-                                ? kickoffLabel(pick.kickoff)
-                                : '${pick.score} · ${statusLabel(pick.result)}',
+                            pick.score != null
+                                ? '${pick.score} · ${statusLabel(pick.result)}'
+                                : pick.result == 'void'
+                                ? '${kickoffLabel(pick.kickoff)} · Anulado'
+                                : kickoffLabel(pick.kickoff),
                             style: const TextStyle(fontSize: 10, color: muted),
                           ),
                         ],

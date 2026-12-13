@@ -47,7 +47,7 @@ test('settleFallback: resultado de BSD por nombres, aplazado a revisión y plazo
   assert.deepEqual(asked, ['b1']);
   assert.deepEqual(out.results, [
     { matchId: 'fdu-SWZ-x', result: 'won', score: '2–2' },
-    { matchId: 'fc-holland2-y', result: 'review', score: null },
+    { matchId: 'fc-holland2-y', result: 'review', score: null, postponed: true }, // settle lo anula tras 48 h
     { matchId: 'af-1', result: 'review', score: null }
   ]);
   assert.deepEqual([out.found, out.review], [2, 1]);
@@ -66,4 +66,22 @@ test('settle aplica el respaldo después de las fuentes propias', async () => {
   const out = await runJob('settle', { repo, provider: { results: async () => [] }, now, timeZone: 'America/Mazatlan' });
   assert.deepEqual(applied.at(-1), { matchId: 'fdu-NOR-a', result: 'won', score: '2–2' });
   assert.deepEqual(out.fallback, { found: 1, review: 0 });
+});
+
+test('settle anula aplazados que siguen sin jugarse 48 h después; antes quedan en revisión', async () => {
+  const applied = [], at = h => new Date(now - h * 3_600_000).toISOString();
+  const repo = { acquireLock: async () => 'l', releaseLock: async () => {},
+    pendingMatches: async () => [
+      { match_id: 'fd-1', market: 'OVER_2_5', result: 'review', kickoff: at(150), batch_id: 'b' },
+      { match_id: 'fd-2', market: 'OVER_2_5', result: 'pending', kickoff: at(20), batch_id: 'b' },
+      { match_id: 'fd-3', market: 'OVER_2_5', result: 'review', kickoff: at(100), batch_id: 'b' }],
+    selectionMatches: async () => new Map(), bsdNear: async () => [],
+    applyResults: async r => applied.push(...r) };
+  const provider = { results: async () => [{ id: 'fd-1', status: 'POSTPONED' }, { id: 'fd-2', status: 'CANCELLED' }, { id: 'fd-3', status: 'AWARDED' }] };
+  const out = await runJob('settle', { repo, provider, now, timeZone: 'America/Mazatlan' });
+  assert.deepEqual(applied, [
+    { matchId: 'fd-1', result: 'void', score: null },
+    { matchId: 'fd-2', result: 'review', score: null },   // aún no pasan 48 h
+    { matchId: 'fd-3', result: 'review', score: null }]); // adjudicado: no se anula
+  assert.equal(out.voided, 1);
 });

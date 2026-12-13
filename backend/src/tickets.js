@@ -211,17 +211,26 @@ export function resultOf(match, market = 'OVER_2_5') {
     }
     return { result: match.homeGoals + match.awayGoals >= goals ? 'won' : 'lost', score: `${match.homeGoals}–${match.awayGoals}` };
   }
-  if (['POSTPONED', 'SUSPENDED', 'CANCELLED', 'AWARDED', 'UNKNOWN'].includes(match.status)) {
-    return { result: 'review', score: null };
-  }
+  // Sin jugarse: settle lo anula ('void') si sigue así 48 h después de su hora (voidPostponed).
+  if (['POSTPONED', 'SUSPENDED', 'CANCELLED'].includes(match.status)) return { result: 'review', score: null, postponed: true };
+  if (['AWARDED', 'UNKNOWN'].includes(match.status)) return { result: 'review', score: null };
   return { result: 'pending', score: null };
 }
 
+export const VOID_AFTER_MS = 48 * 3_600_000;
+// Regla de las casas de apuestas: aplazado/cancelado/suspendido sin jugarse 48 h después de
+// la hora prevista → anulado. `kickoffOf`: Map matchId → hora prevista (ms).
+export function voidPostponed(results, kickoffOf, now = Date.now()) {
+  return results.map(({ postponed, ...r }) => postponed && kickoffOf.get(r.matchId) < now - VOID_AFTER_MS
+    ? { ...r, result: 'void', score: null } : r);
+}
+
+// Un anulado no cuenta: el ticket se gana si los demás se cumplen (al menos uno).
 export function ticketStatus(results, legs = 4) {
   if (results.length !== legs) return 'review';
   if (results.includes('lost')) return 'lost';
-  if (results.every(r => r === 'won')) return 'won';
-  if (results.includes('review')) return 'review';
+  if (results.every(r => r === 'won' || r === 'void') && results.includes('won')) return 'won';
+  if (results.includes('review') || results.every(r => r === 'void')) return 'review';
   return 'pending';
 }
 

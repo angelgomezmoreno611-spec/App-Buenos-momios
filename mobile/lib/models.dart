@@ -135,6 +135,7 @@ String statusLabel(String status) => switch (status) {
   'won' => 'Acertado',
   'lost' => 'No acertado',
   'review' => 'En revisión',
+  'void' => 'Anulado',
   _ => 'Pendiente',
 };
 String kickoffLabel(DateTime d) =>

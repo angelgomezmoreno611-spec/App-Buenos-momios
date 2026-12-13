@@ -979,3 +979,14 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   primero las ligas con selecciones terminadas hace >2 h (y <3 días) sin sincronizar desde entonces
   (o hace >3 h), aunque no hayan pasado 10 h; migración 021 añade vueltas a las 19:08 y 22:08 UTC.
   131/131. Dry-run de la 021 correcto.
+- 2026-12-12: con aprobación del usuario, commit ffe024e y push (Vercel Ready) y migración 021 aplicada;
+  comprobado en cron.job: momios-fc = '8,11,14,17 3,15,19,22 * * *'. Pendiente: confirmar que la vuelta
+  de las 03:08 UTC liquida los 10 partidos de Football Charts del 12/12.
+- 2026-12-12: el usuario esperaba aviso de un ticket ganado. Comprobado: ningún ticket está `won`; el
+  ticket 0b296c14 (tanda del 04/12) tiene 3 ganados y Den Haag-Excelsior (fd-558810, 06/12) aplazado
+  (`POSTPONED` en BSD) → revisión, sin aviso. Outbox sin errores (1 teléfono). Decisión del usuario:
+  anular tras 48 h como las casas de apuestas. Hecho: resultado `void` (migración 022: restricción y
+  apply_results), `voidPostponed` en settle, `ticketStatus`, etiqueta "Anulado" en la app. 133/133,
+  flutter analyze limpio, 21/21. Al aplicarse, ese ticket pasa a ganado y llega el aviso. Orden de
+  despliegue: primero la 022 (si no, la base rechaza 'void' y settle falla), luego push y APK.
+

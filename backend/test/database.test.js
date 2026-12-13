@@ -276,3 +276,21 @@ test('la migración 007 completa una aplicación parcial sin fallar (producción
   const { rows } = await db.query('select count(*)::int n from public.af_league_rates');
   assert.equal(typeof rows[0].n, 'number');
 });
+test('anulados (022): el ticket se decide con los demás partidos y avisa si los demás ganan', async () => {
+  const now = Date.parse('2026-11-05T17:00:00Z');
+  const batch = generateBatch(demoSnapshot(now), { now, market: 'OVER_1_5', legs: 6, minProbability: 0.5, mode: 'live' });
+  batch.id = randomUUID(); batch.day = '2099-06-01';
+  for (const t of batch.tickets) { t.id = randomUUID(); for (const s of t.selections) s.match = { ...s.match, id: `void-${s.match.id}` }; }
+  await publish(batch);
+  const [a, b] = batch.tickets, status = async t => (await db.query('select status from public.tickets where id = $1', [t.id])).rows[0].status;
+  const apply = rows => db.query('select public.apply_results($1::jsonb)', [JSON.stringify(rows)]);
+  // a: un anulado y el resto ganados → ganado (con aviso). b: anulado + un fallo → perdido.
+  await apply(a.selections.map((s, i) => ({ matchId: s.match.id, result: i ? 'won' : 'void', score: i ? '2–1' : null })));
+  assert.equal(await status(a), 'won');
+  assert.ok((await db.query('select count(*)::int n from public.notification_outbox where ticket_id = $1', [a.id])).rows[0].n > 0);
+  await apply([{ matchId: a.selections[0].match.id, result: 'won', score: '3–0' }]); // un anulado es definitivo
+  assert.equal((await db.query('select result from public.selections where match_id = $1', [a.selections[0].match.id])).rows[0].result, 'void');
+  await apply(b.selections.map((s, i) => ({ matchId: s.match.id, result: i === 0 ? 'void' : i === 1 ? 'lost' : 'pending', score: null })));
+  assert.equal(await status(b), 'lost');
+  await assert.rejects(apply([{ matchId: batch.tickets[2].selections[0].match.id, result: 'otro', score: null }]), /selections_result_check/);
+});
