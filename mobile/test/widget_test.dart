@@ -19,7 +19,7 @@ void main() {
     await tester.pumpWidget(const BuenosMomiosApp());
     await tester.pumpAndSettle();
     expect(find.text('MODO DEMOSTRACIÓN · Datos inventados'), findsOneWidget);
-    expect(find.text('4/4'), findsOneWidget);
+    expect(find.text('4 en juego'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Ticket 01'), 200);
     await tester.tap(find.text('Ticket 01'));
     await tester.pumpAndSettle();
@@ -42,6 +42,7 @@ void main() {
     );
     await tester.tap(find.text('El análisis'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Local y visitante'), 200);
     expect(find.text('Local y visitante'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

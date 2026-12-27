@@ -10,10 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'updater.dart';
 import 'football_screen.dart';
 import 'performance.dart';
-
-const lime = Color(0xFFC4F566);
-const muted = Color(0xFF9BAAB9);
-const border = Color(0xFF283340);
+import 'theme.dart';
+import 'ticket_card.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -282,7 +280,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF111821),
+      backgroundColor: papel,
       builder: (context) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.88,
@@ -297,7 +295,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: muted,
+                  color: tintaSuave,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -308,10 +306,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 Expanded(
                   child: Text(
                     ticket.title,
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: titulo,
                   ),
                 ),
                 StatusPill(ticket.status),
@@ -323,7 +318,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 Expanded(
                   child: SelectableText(
                     ticket.id,
-                    style: const TextStyle(fontSize: 11, color: muted),
+                    style: const TextStyle(fontSize: 11, color: tintaSuave),
                   ),
                 ),
                 IconButton(
@@ -339,7 +334,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             const SizedBox(height: 12),
             Text(
               '${percent(ticket.probability)} de probabilidad conjunta estimada',
-              style: const TextStyle(color: lime, fontWeight: FontWeight.w700),
+              style: const TextStyle(color: cancha, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
@@ -359,23 +354,22 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     ? 'Ticket soñador de alto riesgo: ${ticket.legs} partidos over 2.5 (3 goles o más) en 90 minutos más descuento.'
                     : 'Over ${ticket.lineLabel} significa ${ticket.picks.isEmpty ? 2 : ticket.picks.first.goalsNeeded} goles o más en 90 minutos más descuento.',
               ].join(' '),
-              style: const TextStyle(color: muted, height: 1.5),
+              style: const TextStyle(color: tintaSuave, height: 1.5),
             ),
             const SizedBox(height: 24),
             for (final pick in ticket.picks) ...[
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF19232E),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: border),
+                  color: boleto,
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       '${pick.league} · ${kickoffLabel(pick.kickoff)}',
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: const TextStyle(color: tintaSuave, fontSize: 12),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -391,10 +385,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                       spacing: 12,
                       runSpacing: 10,
                       children: [
-                        Label('OVER ${pick.lineLabel}', color: lime),
+                        GoalPips(
+                          needed: pick.goalsNeeded,
+                          score: pick.score,
+                          result: pick.result,
+                          size: 16,
+                        ),
+                        Label('Over ${pick.lineLabel}', color: cancha),
                         Label(percent(pick.probability)),
                         if (pick.category != null)
-                          Label('NIVEL ${pick.category}'),
+                          Label('Nivel ${pick.category}'),
                         StatusPill(pick.result),
                         if (pick.score != null) Label(pick.score!),
                       ],
@@ -405,18 +405,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
                           '• $reason',
-                          style: const TextStyle(color: muted, height: 1.5),
+                          style: const TextStyle(color: tintaSuave, height: 1.5),
                         ),
                       ),
                     if (pick.result == 'void')
                       const Text(
                         'Partido aplazado o cancelado que no se jugó en 48 h: queda anulado y el ticket se decide con los demás partidos.',
-                        style: TextStyle(color: muted),
+                        style: TextStyle(color: tintaSuave),
                       ),
                     if (pick.result == 'review')
                       const Text(
                         'Aplazamiento, cancelación o marcador incompleto: revisar las reglas de la casa de apuestas.',
-                        style: TextStyle(color: Color(0xFFF3BD74)),
+                        style: TextStyle(color: roja),
                       ),
                   ],
                 ),
@@ -425,7 +425,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             ],
             const Text(
               'El estado refleja los resultados del proveedor. La liquidación económica depende de tu casa de apuestas.',
-              style: TextStyle(color: muted, fontSize: 12, height: 1.5),
+              style: TextStyle(color: tintaSuave, fontSize: 12, height: 1.5),
             ),
             const SizedBox(height: 24),
           ],
@@ -448,25 +448,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      backgroundColor: const Color(0xFF0C1117),
+      backgroundColor: papel,
       centerTitle: false,
-      toolbarHeight: 76,
-      title: const Row(
-        children: [
-          Icon(Icons.sports_soccer, color: lime, size: 27),
-          SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              'buenos momios',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 20,
-                letterSpacing: -0.7,
-              ),
-            ),
-          ),
-        ],
+      toolbarHeight: 60,
+      title: Text(
+        'Buenos Momios',
+        overflow: TextOverflow.ellipsis,
+        style: titulo.copyWith(fontSize: 26, color: cancha),
       ),
       actions: [
         IconButton(
@@ -478,11 +466,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               : () => _update != null ? _offerUpdate(_update!) : _checkUpdate(),
           icon: Badge(
             isLabelVisible: _update != null,
-            backgroundColor: lime,
+            backgroundColor: cancha,
             smallSize: 9,
             child: Icon(
               Icons.system_update_outlined,
-              color: _update != null ? lime : muted,
+              color: _update != null ? cancha : tintaSuave,
             ),
           ),
         ),
@@ -493,7 +481,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             _push.active
                 ? Icons.notifications_active_outlined
                 : Icons.notifications_none_rounded,
-            color: _push.active ? lime : muted,
+            color: _push.active ? cancha : tintaSuave,
           ),
         ),
         const SizedBox(width: 4),
@@ -537,7 +525,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 
   Widget _todayView() => RefreshIndicator(
     onRefresh: _load,
-    color: lime,
+    color: cancha,
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(22, 12, 22, 32),
@@ -547,103 +535,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             'MODO DEMOSTRACIÓN · Datos inventados',
             icon: Icons.science_outlined,
           ),
-        const SizedBox(height: 24),
-        const Text(
-          'QUE HABLEN\nLOS GOLES.',
-          style: TextStyle(
-            fontSize: 42,
-            fontWeight: FontWeight.w900,
-            height: 1.04,
-            letterSpacing: -1.8,
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Selecciones con datos. Cada partido, una razón.',
-          style: TextStyle(color: muted, height: 1.5),
-        ),
-        const SizedBox(height: 24),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF263827), Color(0xFF16252B)],
-            ),
-            border: Border.all(color: const Color(0xFF394D34)),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'UN SOLO MERCADO',
-                      style: TextStyle(
-                        color: lime,
-                        fontSize: 10,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      'Over ${_batch?.lineLabel ?? '1.5'}',
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_batch?.goalsNeeded ?? 2} goles o más · 90 min + descuento',
-                      style: const TextStyle(color: muted, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                children: [
-                  Text(
-                    '${_batch?.regularTickets.length ?? 0}/${_batch?.maxTickets ?? 3}',
-                    style: const TextStyle(
-                      color: lime,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Text(
-                    'TICKETS',
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 10,
-                      letterSpacing: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 30),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Tu selección',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Actualizar tickets',
-              onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh, color: muted),
-            ),
-          ],
-        ),
         if (_batches.length > 1) ...[
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             children: [
@@ -655,13 +548,48 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
         ],
-        if (_batch != null)
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                _batch == null
+                    ? 'Tus tickets'
+                    : _batch!.dayLabel.startsWith('Del')
+                    ? 'Tickets ${_batch!.dayLabel.toLowerCase()}'
+                    : 'Tickets del ${_batch!.dayLabel}',
+                style: titulo,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Actualizar tickets',
+              onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh, color: tintaSuave),
+            ),
+          ],
+        ),
+        if (_batch != null) ...[
+          const SizedBox(height: 8),
           Text(
-            '${_batch!.dayLabel} · ${_batch!.uniqueMatches} partidos únicos',
-            style: const TextStyle(color: muted, fontSize: 12),
+            _summary(_batch!),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 14),
+          const Row(
+            children: [
+              GoalPips(needed: 3),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Un círculo por cada gol que necesita el partido. Se rellenan con el resultado.',
+                  style: TextStyle(color: tintaSuave, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 18),
         if (_batch != null && _batch!.tickets.isNotEmpty) ...[
           OutlinedButton.icon(
@@ -686,7 +614,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         if (_loading)
           const Padding(
             padding: EdgeInsets.only(bottom: 18),
-            child: LinearProgressIndicator(color: lime),
+            child: LinearProgressIndicator(color: cancha),
           ),
         if (_error != null) ...[
           Notice(_error!, icon: Icons.wifi_off),
@@ -745,46 +673,49 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           const SizedBox(height: 22),
           Text(
             _batch!.source,
-            style: const TextStyle(color: muted, fontSize: 11),
+            style: const TextStyle(color: tintaSuave, fontSize: 11),
           ),
         ],
         const SizedBox(height: 18),
         const Text(
-          'Probabilidades estimadas por un modelo inicial sin calibrar. Ningún ticket tiene una ganancia garantizada.',
-          style: TextStyle(color: muted, fontSize: 12, height: 1.6),
+          'Las probabilidades son estimaciones y suponen que los partidos son independientes. Ningún ticket tiene una ganancia garantizada.',
+          style: TextStyle(color: tintaSuave, fontSize: 13, height: 1.5),
         ),
       ],
     ),
   );
 
+  /// Estado de la tanda en una frase: "1 acertado, 2 en juego, 1 no acertado".
+  String _summary(Batch batch) {
+    int count(List<String> status) =>
+        batch.tickets.where((t) => status.contains(t.status)).length;
+    final won = count(['won']), lost = count(['lost']);
+    final live = batch.tickets.length - won - lost;
+    if (batch.tickets.isEmpty) return 'Sin tickets en esta tanda';
+    return [
+      if (won > 0) won == 1 ? '1 acertado' : '$won acertados',
+      if (live > 0) '$live en juego',
+      if (lost > 0) lost == 1 ? '1 no acertado' : '$lost no acertados',
+    ].join(', ');
+  }
+
   Widget _emptyTicket(int number) => Container(
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: border),
+      borderRadius: BorderRadius.circular(4),
+      border: Border.all(color: linea, width: 1.5),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Ticket 0$number',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: muted,
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Icon(Icons.filter_alt_outlined, size: 30, color: muted),
-        const SizedBox(height: 12),
-        const Text(
-          'Sin suficientes partidos',
-          style: TextStyle(fontWeight: FontWeight.w600),
+          style: titulo.copyWith(fontSize: 26, color: tintaSuave),
         ),
         const SizedBox(height: 6),
         Text(
-          'Se necesitan ${_batch?.legs ?? 6} selecciones más que pasen los filtros.',
-          style: const TextStyle(color: muted, height: 1.5),
+          'No se formó: faltaron partidos con probabilidad suficiente para sus ${_batch?.legs ?? 4} lugares.',
+          style: const TextStyle(color: tintaSuave, height: 1.4),
         ),
       ],
     ),
@@ -797,19 +728,15 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(22),
       children: [
         const Text(
-          'Cada ticket\ntiene historia.',
-          style: TextStyle(
-            fontSize: 34,
-            fontWeight: FontWeight.w800,
-            height: 1.15,
-          ),
+          'Tandas guardadas',
+          style: titulo,
         ),
         const SizedBox(height: 18),
         Text(
           Api.demo
               ? 'Últimas 14 tandas demo guardadas en este dispositivo. Conservan la selección de ejemplo.'
               : 'Últimas 14 tandas guardadas. El ID conserva la selección original y los resultados se actualizan al consultar.',
-          style: const TextStyle(color: muted, height: 1.5),
+          style: const TextStyle(color: tintaSuave, height: 1.5),
         ),
         const SizedBox(height: 24),
         if (Api.demo) ...[
@@ -819,7 +746,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 18),
         ],
-        if (_historyLoading) const LinearProgressIndicator(color: lime),
+        if (_historyLoading) const LinearProgressIndicator(color: cancha),
         if (_historyError != null)
           Notice(_historyError!, icon: Icons.error_outline),
         if (!_historyLoading && _historyError == null && _history.isEmpty)
@@ -834,7 +761,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: Text(
               batch.day,
-              style: const TextStyle(color: lime, fontWeight: FontWeight.w700),
+              style: titulo.copyWith(fontSize: 24),
             ),
           ),
           for (final ticket in batch.tickets)
@@ -853,45 +780,30 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Widget _aboutView() => ListView(
     padding: const EdgeInsets.all(24),
     children: [
-      const Label('DETRÁS DE LA SELECCIÓN', color: lime),
-      const SizedBox(height: 22),
-      const Text(
-        'Una razón para\ncada partido.',
-        style: TextStyle(
-          fontSize: 34,
-          fontWeight: FontWeight.w800,
-          height: 1.15,
-        ),
-      ),
-      const SizedBox(height: 26),
+      const Text('Cómo nos ha ido', style: titulo),
+      const SizedBox(height: 16),
+      PerformancePanel(load: _api.performance),
+      const Text('Cómo se elige cada partido', style: titulo),
+      const SizedBox(height: 20),
       const _Explanation(
-        '01',
         'Goles y forma reciente',
         'El modelo analiza lo que cada equipo anota y concede. Los partidos recientes pesan más que los antiguos.',
       ),
       const _Explanation(
-        '02',
         'Local y visitante',
         'Compara al local jugando en casa y al visitante jugando fuera. Suaviza las muestras con los promedios de su liga.',
       ),
-      _Explanation(
-        '03',
-        'Filtros antes que cantidad',
-        'Exige historial suficiente, actividad reciente y una probabilidad mínima. Cada ticket tiene ${_batch?.legs ?? 6} partidos y ninguna tanda repite un encuentro.',
-      ),
-      _Explanation(
-        '04',
-        'Resultados confirmados',
-        'Un ticket se marca acertado cuando sus ${_batch?.legs ?? 6} partidos finalizan con al menos ${_batch?.goalsNeeded ?? 2} goles. Aplazados y cancelados pasan a revisión.',
-      ),
-      const SizedBox(height: 8),
-      const Label('RENDIMIENTO REAL', color: lime),
-      const SizedBox(height: 12),
-      PerformancePanel(load: _api.performance),
       const _Explanation(
-        '05',
-        'Dos modelos que se revisan',
-        'En las ligas de Bzzoiro, el over 2.5 combina el modelo de la liga con un modelo de fuerza de ataque y defensa. La mezcla se calibró con 47 931 partidos: cuando dice 70%, acertó alrededor de 70-74%.',
+        'Dos modelos y una mezcla medida',
+        'La probabilidad combina el modelo de la liga, la fuerza de ataque y defensa de cada equipo y la frecuencia de goles de la liga. En partidos que no usó para ajustarse, los over 2.5 de 67% o más acertaron alrededor de 7 de cada 10.',
+      ),
+      _Explanation(
+        'Filtros antes que cantidad',
+        'Exige historial suficiente, actividad reciente y una probabilidad mínima. Un ticket normal tiene ${_batch?.legs ?? 4} lugares y ninguna tanda repite un encuentro.',
+      ),
+      const _Explanation(
+        'Resultados confirmados',
+        'Un ticket acierta cuando todos sus partidos llegan a los goles que necesitan. Los aplazados pasan a revisión y, si no se juegan en 48 h, se anulan.',
       ),
       Notice(
         _batch?.evidence != null
@@ -906,8 +818,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 12),
       const Text(
-        'El modelo combina Poisson y frecuencia histórica de goles. Se midió con temporadas que no usó para ajustarse; una calibración adicional y otros parámetros no mejoraron el resultado. Solo aprende de marcadores: no conoce cuotas, lesiones, alineaciones ni xG, y no calcula si una apuesta ofrece buen valor.',
-        style: TextStyle(color: muted, height: 1.7),
+        'El modelo solo aprende de marcadores: no conoce cuotas, lesiones, alineaciones ni goles esperados (xG), y no calcula si una apuesta ofrece buen valor.',
+        style: TextStyle(color: tintaSuave, height: 1.6),
       ),
       if (_batch != null) ...[
         const SizedBox(height: 18),
@@ -916,7 +828,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
               '• $warning',
-              style: const TextStyle(color: muted, height: 1.5),
+              style: const TextStyle(color: tintaSuave, height: 1.5),
             ),
           ),
       ],
@@ -935,225 +847,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   );
 }
 
-class TicketCard extends StatelessWidget {
-  final Ticket ticket;
-  final VoidCallback onTap;
-  const TicketCard({super.key, required this.ticket, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xFF151D27),
-    borderRadius: BorderRadius.circular(22),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        padding: const EdgeInsets.all(21),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ticket.isSpecial ? ticket.accent : border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: (ticket.isSpecial ? ticket.accent : lime).withValues(
-                      alpha: 0.1,
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    ticket.isDreamer
-                        ? Icons.auto_awesome_outlined
-                        : ticket.isRisky
-                        ? Icons.local_fire_department_outlined
-                        : Icons.confirmation_number_outlined,
-                    color: ticket.isSpecial ? ticket.accent : lime,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    ticket.title,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                StatusPill(ticket.status),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              [
-                'ID ${ticket.id.substring(0, 8)}',
-                '${ticket.legs} selecciones',
-                if (ticket.threshold != null)
-                  'cada partido ≥ ${percent(ticket.threshold!)}'
-                else if (ticket.isDreamer)
-                  'cada partido ≥ 60%', // tandas antiguas sin umbral guardado
-              ].join(' · '),
-              style: const TextStyle(
-                color: muted,
-                fontSize: 11,
-                letterSpacing: 0.4,
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Divider(color: border, height: 1),
-            ),
-            for (final pick in ticket.picks)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 29,
-                      height: 29,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF26333D),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Text(
-                        pick.home.substring(0, 1),
-                        style: const TextStyle(
-                          color: Color(0xFF72CBBB),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${pick.home} vs ${pick.away}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            pick.score != null
-                                ? '${pick.score} · ${statusLabel(pick.result)}'
-                                : pick.result == 'void'
-                                ? '${kickoffLabel(pick.kickoff)} · Anulado'
-                                : kickoffLabel(pick.kickoff),
-                            style: const TextStyle(fontSize: 10, color: muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '+${pick.lineLabel}',
-                      style: const TextStyle(
-                        color: lime,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 15),
-              child: Divider(color: border, height: 1),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        percent(ticket.probability),
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        'Conjunta estimada* · ~${oneIn(ticket.probability)}',
-                        style: const TextStyle(color: muted, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-                const Text(
-                  'Ver análisis',
-                  style: TextStyle(
-                    color: lime,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                const Icon(Icons.arrow_forward, color: lime, size: 18),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              '*Supone independencia. Modelo sin calibrar.',
-              style: TextStyle(color: muted, fontSize: 9),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class Label extends StatelessWidget {
-  final String text;
-  final Color color;
-  const Label(this.text, {super.key, this.color = muted});
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.1),
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(
-        color: color,
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.4,
-      ),
-    ),
-  );
-}
-
-class StatusPill extends StatelessWidget {
-  final String status;
-  const StatusPill(this.status, {super.key});
-  @override
-  Widget build(BuildContext context) => Label(
-    statusLabel(status),
-    color: switch (status) {
-      'won' => lime,
-      'lost' => const Color(0xFFED9793),
-      'review' => const Color(0xFFF3BD74),
-      _ => muted,
-    },
-  );
-}
-
 class Notice extends StatelessWidget {
   final String text;
   final IconData icon;
@@ -1162,19 +855,18 @@ class Notice extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: const Color(0xFF1D282D),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: border),
+      color: const Color(0xFFCFE0D3),
+      borderRadius: BorderRadius.circular(4),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 19, color: lime),
+        Icon(icon, size: 19, color: cancha),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: muted, fontSize: 12, height: 1.6),
+            style: const TextStyle(color: tintaSuave, fontSize: 13, height: 1.5),
           ),
         ),
       ],
@@ -1183,48 +875,24 @@ class Notice extends StatelessWidget {
 }
 
 class _Explanation extends StatelessWidget {
-  final String number, title, description;
-  const _Explanation(this.number, this.title, this.description);
+  final String title, description;
+  const _Explanation(this.title, this.description);
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 28),
-    child: Row(
+    padding: const EdgeInsets.only(bottom: 22),
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          number,
-          style: const TextStyle(
-            color: lime,
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-          ),
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                description,
-                style: const TextStyle(color: muted, height: 1.6),
-              ),
-            ],
-          ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          style: const TextStyle(color: tintaSuave, height: 1.5),
         ),
       ],
     ),
   );
-}
-
-extension on Ticket {
-  // Color del ticket especial: morado para La soñadora, naranja para el arriesgado.
-  Color get accent => isDreamer ? Colors.purpleAccent : Colors.orangeAccent;
 }

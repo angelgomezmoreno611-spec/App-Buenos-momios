@@ -97,19 +97,18 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
             ...(measured.length ? [`Acierto medido por partido en 2022-2026 con umbral ${minProbability} (selecciones): ${measured.join(', ')}.`] : [])];
         }
       }
-      // Football Charts: lo guardado por el job fc (sin consultas aquí). Forma propia
-      // calculada con sus resultados; por mercado, solo las ligas que pasaron backtest.
+      // Football Charts: lo guardado por el job fc (sin consultas aquí). Ensamble con sus
+      // resultados; por mercado, solo las ligas que pasaron backtest.
       let fcBackup = [], fcBlocked15 = [];
       if (fc?.leagues?.length) {
         const rows = await repo.fcMatches(now - 400 * DAY).catch(() => null);
         if (!rows) snapshot.warnings = [...(snapshot.warnings ?? []), 'Football Charts no disponible en esta tanda.'];
         else {
           const active = new Set(fc.leagues.map(s => `fc-${s}`)), finished = rows.filter(m => m.status === 'FINISHED');
-          const goalsOf = league => { const recent = finished.filter(m => m.league.id === league && Date.parse(m.kickoff) > now - 120 * DAY);
-            return recent.length >= 10 ? lambdaFromOver15(recent.filter(m => m.homeGoals + m.awayGoals >= 2).length / recent.length) : undefined; };
-          const upcoming = rows.filter(m => m.status === 'TIMED' && active.has(m.league.id) && Date.parse(m.kickoff) > now)
-            .map(m => ({ ...m, formFeatures: featuresFromHistory(m, finished), formLeagueGoals: goalsOf(m.league.id) }))
-            .filter(m => m.formFeatures);
+          const upcoming = rows.filter(m => m.status === 'TIMED' && active.has(m.league.id) && Date.parse(m.kickoff) > now);
+          // Sin hora real de publicación: el resultado se da por conocido 3 h después del inicio.
+          snapshot.history.push(...finished.map(m => ({ ...m, availableAt: new Date(Date.parse(m.kickoff) + 3 * 3_600_000).toISOString() }))
+            .filter(m => Date.parse(m.availableAt) <= now));
           snapshot.fixtures = [...snapshot.fixtures, ...upcoming];
           // Sin validar en over 2.5 → fuera como over 2.5 (backupOnly); sin validar en 1.5 → fuera del respaldo.
           fcBackup = fcBlocked('OVER_2_5', fc.leagues);
@@ -117,6 +116,13 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
           if (upcoming.length) snapshot.warnings = [...(snapshot.warnings ?? []), FC_ATTRIBUTION];
         }
       }
+      // Fuentes fuera de BSD (football-data, CSV, OpenLigaDB, Football Charts): mismo ensamble,
+      // con la fuerza ajustada aquí con su propio historial (los ids de equipo no se cruzan).
+      const ownFit = fitStrength(snapshot.history.filter(m => m.status === 'FINISHED' && Date.parse(m.availableAt) <= now
+        && Date.parse(m.kickoff) >= now - 400 * DAY), now);
+      const localTeams = new Map(ownFit.teams.map(t => [t.team, t]));
+      snapshot.fixtures = snapshot.fixtures.map(m => 'formFeatures' in m ? m : { ...m, requireStrength: 'all',
+        ensembleInput: { mu: ownFit.mu, home: ownFit.home, fittedAt: ownFit.fittedAt, homeTeam: localTeams.get(m.home?.id), awayTeam: localTeams.get(m.away?.id) } });
       // BSD: lo guardado por el job bsd (sin consultas aquí). Modelo principal con su
       // historial; la Europa League, con la liga local de cada equipo (crossPredict).
       let bsdBackup = [], bsdBlocked15 = [];

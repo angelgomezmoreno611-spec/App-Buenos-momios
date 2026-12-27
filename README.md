@@ -2,7 +2,7 @@
 
 App Flutter con selecciones explicadas para **over 2.5 goles**: tres goles o más
 en 90 minutos más descuento. La API Node.js publica tandas de tres tickets de
-cuatro partidos (mínimo 67% por partido) y un ticket especial de ocho, «La
+tres partidos (mínimo 67% por partido) y un ticket especial de ocho, «La
 soñadora». Si faltan partidos, cada over 2.5 se puede sustituir por dos over 1.5.
 Una tanda abarca hasta siete días y salen como máximo dos por semana. La API
 también consulta resultados y envía avisos.
@@ -197,10 +197,10 @@ y [estrategias del compilador Kotlin](https://kotlinlang.org/docs/gradle-compila
 ## Estado del modelo
 
 El modelo base es Poisson con suavizado, muestras por condición local/visitante y
-controles temporales; sus probabilidades no están calibradas. En las ligas de
-Bzzoiro Sports Data, el over 2.5 usa un ensamble calibrado (Poisson, fuerza de los
-equipos y tasa de la liga). La Champions usa solo el modelo de fuerza, y las ligas
-de API-Football y Football Charts, un modelo de forma. Ninguno incluye cuotas,
+controles temporales; sus probabilidades no están calibradas. Los tickets usan un
+ensamble calibrado (Poisson, fuerza de los equipos y tasa de la liga) en over 2.5 y
+over 1.5 para todas las ligas con historial. La Champions usa solo el modelo de
+fuerza, y API-Football, un modelo de forma. Ninguno incluye cuotas,
 lesiones, alineaciones, clima ni xG; no se calcula rentabilidad.
 
 En el backtest (2025-07 a 2026-11), el ensamble acertó el 73.9% de 483 selecciones

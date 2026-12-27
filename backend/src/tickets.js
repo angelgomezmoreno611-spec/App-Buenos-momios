@@ -10,8 +10,9 @@ const isForm = f => 'formFeatures' in f;
 // Copas marcadas con `crossLeague` (Europa League de BSD): liga local de cada equipo.
 const predictFixture = (f, history, opts) => isForm(f) ? formPredict(f, f.formFeatures, { ...opts, leagueGoals: f.formLeagueGoals })
   : f.crossLeague ? crossPredict(f, history, opts) : 'strengthInput' in f ? strengthPredict(f, f.strengthInput, opts)
-  // Ligas de BSD: ensamble (modelo principal + fuerza, logística calibrada) en over 2.5.
-  : 'ensembleInput' in f ? ensemblePredict(f, history, f.ensembleInput, { ...opts, requireStrength: f.requireStrength === true })
+  // Ensamble (modelo principal + fuerza, logística calibrada). requireStrength: true = sin fuerza se
+  // descarta en over 2.5; 'all' = también en over 1.5 (fuentes fuera de BSD).
+  : 'ensembleInput' in f ? ensemblePredict(f, history, f.ensembleInput, { ...opts, requireStrength: f.requireStrength === 'all' || (f.requireStrength === true && opts.line !== 1.5) })
   : predict(f, history, opts);
 const minFor = (f, market, base) => isForm(f) ? Math.max(base, FORM_MIN[market]) : base;
 

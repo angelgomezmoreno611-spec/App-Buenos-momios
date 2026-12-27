@@ -64,6 +64,9 @@ void main() {
         findsOneWidget,
       );
       await tester.scrollUntilVisible(find.text(title), 200);
+      // Al borde de la lista puede quedar bajo la barra inferior.
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
       expect(find.text('Ficha del partido'), findsOneWidget);

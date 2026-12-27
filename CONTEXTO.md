@@ -1001,3 +1001,19 @@ No se dejaron servidores activos ni se desplegó el proyecto.
 - 2026-12-27: a pedido del usuario, `backend/.env.example` y `README.md` puestos al día (tickets,
   fuentes, jobs, modelos, ruta de Node). Las `TICKET_*` van comentadas para que manden los valores de
   `config.js`. Comprobado: configuredApp arranca con la plantilla en demo y en live. Commit y push aprobados por el usuario.
+- 2026-12-27: el usuario ve pocos aciertos y pide mejorar el modelo y el diseño. Medido en producción (solo lectura):
+  144/204 partidos = 70.6% (prometido 74.7%); tickets normales 9 ganados / 25 perdidos (esperados 10.6), soñadora 0/9
+  (esperados 0.6). Causa principal del desfase: modelo de forma 61/94 = 64.9% vs 72.4% prometido (Football Charts over
+  2.5 42/66); football-data over 2.5 18/28 vs 72.8%. BSD 51/65 = 78.5% (cumple).
+  Cambio (código local, SIN commit ni despliegue): ensamble en todas las fuentes con historial y también en over 1.5
+  (coeficientes ajustados solo con BSD 2023-07/2025-06). Medido fuera del ajuste, over 2.5 ≥0.67, antes → ahora:
+  Football Charts 58 ligas 67.2% (863) → 71.6% (595); 5 grandes ligas hasta 2023-06 63.1% (260) → 67.8% (171); CSV 9
+  ligas hasta 2023-06 62.7% (204) → 72.5% (120). Over 1.5 ≥0.82: BSD 83.9% (2867) → 86.0% (1848). FC desde el 16/11
+  (posterior a elegir ligas) con la temporada anterior: 58/89 → 40/58; SIN ella 48/75: por eso hace falta cargarla
+  (`npm run import:fc-history -- --write`, 6275 filas, PENDIENTE de aprobación). Selecciona menos partidos: algunas tandas
+  saldrán con menos tickets. fitStrength con arreglos tipados: mismos valores (dif. ~1e-15), 370 → 48 ms.
+  Generación de prueba sin publicar: 18 s, 2 tickets de 3 y sin soñadora (parón invernal). Tras varias pruebas
+  football-data respondió cuota agotada: no repetirlas seguidas (misma clave que producción).
+  Diseño: skill frontend-design (ya instalada). Tema "quiniela impresa" (theme.dart, ticket_card.dart, letra Barlow OFL
+  en assets/fonts), claro en vez de oscuro. Falta APK para verlo en el teléfono.
+  Pruebas: backend 134/134, Flutter 23/23, analyze limpio. Con aprobación del usuario: tickets de 3 partidos por defecto (config.js; Vercel no define TICKET_*), historial cargado en fc_matches (3570 → 7034 filas, ninguna previa alterada, sin duplicados), push y APK.

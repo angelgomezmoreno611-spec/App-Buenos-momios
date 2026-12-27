@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -69,18 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.sports_soccer,
-                  size: 54,
-                  color: Color(0xFFC4F566),
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  'Buenos\nMomios.',
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                Text('Buenos Momios', style: titulo.copyWith(fontSize: 56)),
                 const SizedBox(height: 12),
                 const Text('Fútbol, datos y selecciones con una explicación.'),
                 const SizedBox(height: 32),

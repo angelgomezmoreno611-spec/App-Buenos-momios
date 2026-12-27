@@ -19,31 +19,41 @@ const DAY = 86_400_000;
 export function fitStrength(matches, now = Date.now(), { halfLife, prior, iterations } = STRENGTH_PARAMS) {
   const games = matches.filter(m => Number.isInteger(m.homeGoals) && Number.isInteger(m.awayGoals) && m.homeGoals >= 0 && m.awayGoals >= 0
     && m.home.id !== m.away.id && Date.parse(m.kickoff) < now);
-  const w = games.map(m => Math.exp(-Math.LN2 * (now - Date.parse(m.kickoff)) / (halfLife * DAY)));
-  const attack = new Map(), defense = new Map(), count = new Map();
-  for (const m of games) for (const t of [m.home.id, m.away.id]) count.set(t, (count.get(t) ?? 0) + 1);
-  const A = t => attack.get(t) ?? 1, D = t => defense.get(t) ?? 1;
+  // Arreglos tipados e índices por equipo: generate la ejecuta en línea.
+  const n = games.length, index = new Map(), H = new Int32Array(n), V = new Int32Array(n), w = new Float64Array(n);
+  const idOf = t => { let i = index.get(t); if (i === undefined) index.set(t, i = index.size); return i; };
+  games.forEach((m, i) => { H[i] = idOf(m.home.id); V[i] = idOf(m.away.id);
+    w[i] = Math.exp(-Math.LN2 * (now - Date.parse(m.kickoff)) / (halfLife * DAY)); });
+  const k = index.size, attack = new Float64Array(k).fill(1), defense = new Float64Array(k).fill(1), count = new Int32Array(k);
+  for (let i = 0; i < n; i++) { count[H[i]]++; count[V[i]]++; }
   let mu = 1.35, home = 1.2;
-  const lam = m => [mu * (m.neutral ? 1 : home) * A(m.home.id) * D(m.away.id), mu * A(m.away.id) * D(m.home.id)];
+  const obs = new Float64Array(k), exp = new Float64Array(k);
+  const fieldOf = i => games[i].neutral ? 1 : home;
   for (let it = 0; it < iterations; it++) {
-    for (const block of ['attack', 'defense', 'home', 'mu']) {
-      const obs = new Map(), exp = new Map(); let o = 0, e = 0;
-      const add = (team, x, y) => { obs.set(team, (obs.get(team) ?? 0) + x); exp.set(team, (exp.get(team) ?? 0) + y); };
-      for (let i = 0; i < games.length; i++) {
-        const m = games[i], wi = w[i], [lh, la] = lam(m);
-        if (block === 'attack') { add(m.home.id, wi * m.homeGoals, wi * lh / A(m.home.id)); add(m.away.id, wi * m.awayGoals, wi * la / A(m.away.id)); }
-        else if (block === 'defense') { add(m.away.id, wi * m.homeGoals, wi * lh / D(m.away.id)); add(m.home.id, wi * m.awayGoals, wi * la / D(m.home.id)); }
-        else if (block === 'home') { if (!m.neutral) { o += wi * m.homeGoals; e += wi * lh / home; } }
-        else { o += wi * (m.homeGoals + m.awayGoals); e += wi * (lh + la) / mu; }
-      }
-      if (block === 'attack') for (const [t, x] of obs) attack.set(t, (x + prior * mu) / (exp.get(t) + prior * mu));
-      else if (block === 'defense') for (const [t, x] of obs) defense.set(t, (x + prior * mu) / (exp.get(t) + prior * mu));
-      else if (block === 'home' && e > 0) home = o / e;
-      else if (block === 'mu' && e > 0) mu = o / e;
+    obs.fill(0); exp.fill(0);
+    for (let i = 0; i < n; i++) {
+      obs[H[i]] += w[i] * games[i].homeGoals; exp[H[i]] += w[i] * mu * fieldOf(i) * defense[V[i]];
+      obs[V[i]] += w[i] * games[i].awayGoals; exp[V[i]] += w[i] * mu * defense[H[i]];
     }
+    for (let j = 0; j < k; j++) attack[j] = (obs[j] + prior * mu) / (exp[j] + prior * mu);
+    obs.fill(0); exp.fill(0);
+    for (let i = 0; i < n; i++) {
+      obs[V[i]] += w[i] * games[i].homeGoals; exp[V[i]] += w[i] * mu * fieldOf(i) * attack[H[i]];
+      obs[H[i]] += w[i] * games[i].awayGoals; exp[H[i]] += w[i] * mu * attack[V[i]];
+    }
+    for (let j = 0; j < k; j++) defense[j] = (obs[j] + prior * mu) / (exp[j] + prior * mu);
+    let o = 0, e = 0;
+    for (let i = 0; i < n; i++) if (!games[i].neutral) { o += w[i] * games[i].homeGoals; e += w[i] * mu * attack[H[i]] * defense[V[i]]; }
+    if (e > 0) home = o / e;
+    o = 0; e = 0;
+    for (let i = 0; i < n; i++) {
+      o += w[i] * (games[i].homeGoals + games[i].awayGoals);
+      e += w[i] * (fieldOf(i) * attack[H[i]] * defense[V[i]] + attack[V[i]] * defense[H[i]]);
+    }
+    if (e > 0) mu = o / e;
   }
-  const teams = [...count].map(([team, n]) => ({ team, attack: A(team), defense: D(team), games: n }));
-  return { mu, home, teams, fittedAt: new Date(now).toISOString(), matches: games.length };
+  const teams = [...index].map(([team, i]) => ({ team, attack: attack[i], defense: defense[i], games: count[i] }));
+  return { mu, home, teams, fittedAt: new Date(now).toISOString(), matches: n };
 }
 
 // input: { mu, home, homeTeam: { attack, defense, games }, awayTeam: {...}, fittedAt }

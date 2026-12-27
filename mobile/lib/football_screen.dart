@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'football_models.dart';
 import 'models.dart';
+import 'theme.dart';
 
-const _muted = Color(0xFF9BAAB9);
 String _failure(Object error) => error.toString().startsWith('Exception: ')
     ? error.toString().substring(11)
     : 'No se pudo consultar la información. Revisa tu conexión y vuelve a intentar.';
@@ -115,17 +115,13 @@ class _FootballScreenState extends State<FootballScreen> {
         padding: const EdgeInsets.all(22),
         children: [
           const Text(
-            'Más fútbol.\nMás información.',
-            style: TextStyle(
-              fontSize: 32,
-              height: 1.1,
-              fontWeight: FontWeight.w800,
-            ),
+            'Partidos y resultados',
+          style: titulo,
           ),
           const SizedBox(height: 14),
           const Text(
             'Consulta partidos, resultados y fichas de distintas fuentes.',
-            style: TextStyle(color: _muted, height: 1.5),
+            style: TextStyle(color: tintaSuave, height: 1.5),
           ),
           const SizedBox(height: 24),
           if (Api.demo) ...[
@@ -254,12 +250,12 @@ class _FootballScreenState extends State<FootballScreen> {
             const SizedBox(height: 18),
             Text(
               'Fuente: ${_result!['source']} · ${matches.length} de ${_result!['totalMatches'] ?? matches.length} partidos',
-              style: const TextStyle(color: _muted, fontSize: 12),
+              style: const TextStyle(color: tintaSuave, fontSize: 12),
             ),
             if (_result!['fetchedAt'] is String)
               Text(
                 'Consultado: ${kickoffLabel(DateTime.parse(_result!['fetchedAt'] as String).toLocal())}',
-                style: const TextStyle(color: _muted, fontSize: 11),
+                style: const TextStyle(color: tintaSuave, fontSize: 11),
               ),
             const SizedBox(height: 12),
             if (!_loading && matches.isEmpty && _error == null)
@@ -279,7 +275,7 @@ class _FootballScreenState extends State<FootballScreen> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       '${match.league}\n${match.timeLabel}\n${match.statusLabel} · ${match.scoreLabel}',
-                      style: const TextStyle(height: 1.6, color: _muted),
+                      style: const TextStyle(height: 1.6, color: tintaSuave),
                     ),
                   ),
                   trailing: const Icon(Icons.chevron_right),
@@ -303,7 +299,7 @@ class _FootballScreenState extends State<FootballScreen> {
                 child: Text(
                   warning,
                   style: const TextStyle(
-                    color: _muted,
+                    color: tintaSuave,
                     fontSize: 12,
                     height: 1.5,
                   ),
@@ -412,7 +408,7 @@ class _FootballDetailScreenState extends State<FootballDetailScreen> {
             Text(
               '${match.league} · ${match.statusLabel}\n${match.timeLabel}',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _muted, height: 1.7),
+              style: const TextStyle(color: tintaSuave, height: 1.7),
             ),
             const SizedBox(height: 22),
             if (match.venue != null) _Info('Estadio: ${match.venue}'),
@@ -470,7 +466,7 @@ class _FootballDetailScreenState extends State<FootballDetailScreen> {
               if (lineup['formation'] != '')
                 Text(
                   '${lineup['formation']}',
-                  style: const TextStyle(color: _muted),
+                  style: const TextStyle(color: tintaSuave),
                 ),
               const SizedBox(height: 12),
               for (final player in lineup['players'] as List)
@@ -517,14 +513,14 @@ class _FootballDetailScreenState extends State<FootballDetailScreen> {
             if (data['sourceUrl'] is String)
               SelectableText(
                 data['sourceUrl'] as String,
-                style: const TextStyle(color: _muted, fontSize: 12),
+                style: const TextStyle(color: tintaSuave, fontSize: 12),
               ),
             for (final warning in data['warnings'] as List? ?? [])
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(
                   '$warning',
-                  style: const TextStyle(color: _muted, height: 1.5),
+                  style: const TextStyle(color: tintaSuave, height: 1.5),
                 ),
               ),
             const SizedBox(height: 24),
@@ -545,12 +541,12 @@ class _Info extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1D282D),
-        borderRadius: BorderRadius.circular(12),
+        color: boleto,
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         text,
-        style: const TextStyle(color: _muted, fontSize: 12, height: 1.6),
+        style: const TextStyle(color: tintaSuave, fontSize: 12, height: 1.6),
       ),
     ),
   );

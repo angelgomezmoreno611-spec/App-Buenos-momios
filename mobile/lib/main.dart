@@ -5,6 +5,7 @@ import 'api.dart';
 import 'auth.dart';
 import 'connection_config.dart';
 import 'dashboard.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,31 +44,7 @@ class BuenosMomiosApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Buenos Momios',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF0C1117),
-      colorScheme: const ColorScheme.dark(
-        primary: Color(0xFFC4F566),
-        secondary: Color(0xFF72CBBB),
-        surface: Color(0xFF151D27),
-      ),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-        filled: true,
-      ),
-      cardTheme: const CardThemeData(color: Color(0xFF151D27), elevation: 0),
-      navigationBarTheme: const NavigationBarThemeData(
-        backgroundColor: Color(0xFF111821),
-        indicatorColor: Color(0xFF314023),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          textStyle: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-    ),
+    theme: buenosMomiosTheme,
     home: startupError != null
         ? Scaffold(
             body: Center(

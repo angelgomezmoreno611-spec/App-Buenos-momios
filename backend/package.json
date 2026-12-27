@@ -20,6 +20,7 @@
     "backtest:ensemble": "node --max-old-space-size=512 scripts/backtest-ensemble.js",
     "import:csv": "node --max-old-space-size=512 scripts/import-csv.js",
     "import:fc": "node --max-old-space-size=512 --env-file-if-exists=.env scripts/import-footballcharts.js",
+    "import:fc-history": "node --max-old-space-size=512 --env-file-if-exists=.env scripts/import-fc-history.js",
     "import:bsd": "node --max-old-space-size=512 --env-file-if-exists=.env scripts/import-bsd.js"
   },
   "devDependencies": {

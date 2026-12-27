@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'models.dart';
-
-const _lime = Color(0xFFC4F566);
-const _muted = Color(0xFF9BAAB9);
-const _border = Color(0xFF283340);
-const _warn = Color(0xFFF3BD74);
+import 'theme.dart';
 
 /// Resumen de una agrupación del panel (`/api/performance`).
 class PerfGroup {
@@ -40,14 +36,14 @@ class _PerformancePanelState extends State<PerformancePanel> {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Padding(
           padding: EdgeInsets.all(24),
-          child: Center(child: CircularProgressIndicator(color: _lime)),
+          child: Center(child: CircularProgressIndicator(color: cancha)),
         );
       }
       if (snapshot.hasError) {
         return _box([
           const Text(
             'No se pudo cargar el rendimiento.',
-            style: TextStyle(color: _muted),
+            style: TextStyle(color: tintaSuave),
           ),
           TextButton(
             onPressed: () => setState(() => _future = widget.load()),
@@ -61,7 +57,7 @@ class _PerformancePanelState extends State<PerformancePanel> {
         return _box([
           const Text(
             'Todavía no hay partidos liquidados para medir el rendimiento.',
-            style: TextStyle(color: _muted, height: 1.5),
+            style: TextStyle(color: tintaSuave, height: 1.5),
           ),
         ]);
       }
@@ -76,9 +72,11 @@ class _PerformancePanelState extends State<PerformancePanel> {
         Text(
           overall.hitRate == null ? '-' : percent(overall.hitRate!),
           style: const TextStyle(
-            fontSize: 40,
-            fontWeight: FontWeight.w900,
-            color: _lime,
+            fontFamily: marcador,
+            fontSize: 56,
+            height: 1,
+            fontWeight: FontWeight.w700,
+            color: cancha,
           ),
         ),
         Text(
@@ -89,22 +87,22 @@ class _PerformancePanelState extends State<PerformancePanel> {
         const SizedBox(height: 6),
         Text(
           _promise(overall),
-          style: const TextStyle(color: _muted, height: 1.5),
+          style: const TextStyle(color: tintaSuave, height: 1.5),
         ),
         if (overall.ci95 != null)
           Text(
             'Con tan pocos partidos, el acierto real puede estar entre '
             '${percent(overall.ci95![0])} y ${percent(overall.ci95![1])} (95%).',
-            style: const TextStyle(color: _muted, fontSize: 12, height: 1.5),
+            style: const TextStyle(color: tintaSuave, fontSize: 12, height: 1.5),
           ),
         const SizedBox(height: 8),
         Text(
           'Últimos 7 días: ${_short(last7)} · Últimos 30: ${_short(last30)}',
-          style: const TextStyle(color: _muted, fontSize: 12),
+          style: const TextStyle(color: tintaSuave, fontSize: 12),
         ),
         Text(
           'Tickets: ${tickets['won'] ?? 0} ganados, ${tickets['lost'] ?? 0} perdidos, ${tickets['active'] ?? 0} en juego.',
-          style: const TextStyle(color: _muted, fontSize: 12),
+          style: const TextStyle(color: tintaSuave, fontSize: 12),
         ),
         _section('Por probabilidad publicada', groups('byBand')),
         _section('Por modelo', groups('byModel')),
@@ -114,7 +112,7 @@ class _PerformancePanelState extends State<PerformancePanel> {
         const SizedBox(height: 8),
         const Text(
           'Incluye todos los partidos publicados, también los fallados. La probabilidad es la que se publicó antes del partido.',
-          style: TextStyle(color: _muted, fontSize: 12, height: 1.5),
+          style: TextStyle(color: tintaSuave, fontSize: 12, height: 1.5),
         ),
       ]);
     },
@@ -143,12 +141,10 @@ class _PerformancePanelState extends State<PerformancePanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title.toUpperCase(),
+            title,
             style: const TextStyle(
-              color: _lime,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
@@ -162,7 +158,7 @@ class _PerformancePanelState extends State<PerformancePanel> {
                   ),
                   Text(
                     '${r.won}/${r.settled}  ',
-                    style: const TextStyle(color: _muted),
+                    style: const TextStyle(color: tintaSuave),
                   ),
                   SizedBox(
                     width: 58,
@@ -171,7 +167,7 @@ class _PerformancePanelState extends State<PerformancePanel> {
                       textAlign: TextAlign.right,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: (r.gap ?? 0) < -0.05 ? _warn : null,
+                        color: (r.gap ?? 0) < -0.05 ? roja : null,
                       ),
                     ),
                   ),
@@ -188,8 +184,8 @@ class _PerformancePanelState extends State<PerformancePanel> {
     padding: const EdgeInsets.all(20),
     margin: const EdgeInsets.only(bottom: 24),
     decoration: BoxDecoration(
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(20),
+      color: boleto,
+      borderRadius: BorderRadius.circular(4),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

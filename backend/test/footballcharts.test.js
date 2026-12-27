@@ -72,12 +72,12 @@ test('job fc: ligas con partidos publicados ya terminados se actualizan antes de
   assert.ok((await runJob('fc', { repo, now: now + 6 * H, fc })).synced.includes('holland3'));
 });
 
-test('generate usa Football Charts con forma propia y respeta el mercado de cada liga', async () => {
+test('generate usa Football Charts con el ensamble y respeta el mercado de cada liga', async () => {
   const now = Date.parse('2026-11-16T15:00:00Z'), full = demoSnapshot(now);
   const rows = [];
   // Historial goleador para 4 equipos locales y 4 visitantes en holland2 (2.5 y 1.5) y saudi1 (solo 1.5).
-  for (const league of ['holland2', 'saudi1']) for (let i = 0; i < 7; i++) for (const [h, a] of [['A', `x${i}`], [`y${i}`, 'B'], ['C', `z${i}`], [`w${i}`, 'D']]) {
-    rows.push({ id: `fc-${league}-${i}-${h}-${a}`, league: { id: `fc-${league}`, name: league }, kickoff: new Date(now - (50 - i * 6) * DAY).toISOString(),
+  for (const league of ['holland2', 'saudi1']) for (let i = 0; i < 14; i++) for (const [h, a] of [['A', `x${i}`], [`y${i}`, 'B'], ['C', `z${i}`], [`w${i}`, 'D']]) {
+    rows.push({ id: `fc-${league}-${i}-${h}-${a}`, league: { id: `fc-${league}`, name: league }, kickoff: new Date(now - (90 - i * 6) * DAY).toISOString(),
       home: { id: `${league}-${h}` }, away: { id: `${league}-${a}` }, status: 'FINISHED', homeGoals: 3, awayGoals: 2 });
   }
   const fx = (league, h, a) => ({ id: `fc-${league}-2026-11-16-${h}-${a}`, league: { id: `fc-${league}`, name: league },
@@ -91,6 +91,7 @@ test('generate usa Football Charts con forma propia y respeta el mercado de cada
     fc: { leagues: ['holland2', 'saudi1'] } });
   const sel = published.tickets.flatMap(t => t.selections);
   assert.ok(sel.length > 0);
+  assert.ok(sel.every(s => s.prediction.modelVersion === 'ensemble-logit-v1' && !('ensembleInput' in s.match)));
   // saudi1 solo puede aparecer como over 1.5; nada de 2.5 de saudi1.
   assert.ok(sel.every(s => !(s.match.league.id === 'fc-saudi1' && s.market === 'OVER_2_5')));
   assert.ok(sel.some(s => s.match.league.id === 'fc-holland2' && s.market === 'OVER_2_5'));

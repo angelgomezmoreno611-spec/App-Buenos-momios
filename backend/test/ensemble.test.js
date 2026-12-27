@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ensembleProbability, ensemblePredict, categoryOf, ENSEMBLE, ENSEMBLE_VERSION } from '../src/ensemble.js';
+import { ensembleProbability, ensemblePredict, categoryOf, ENSEMBLE, ENSEMBLE_15, ENSEMBLE_VERSION } from '../src/ensemble.js';
 import { predict } from '../src/model.js';
 import { generateBatch } from '../src/tickets.js';
 import { demoSnapshot } from '../src/demo.js';
@@ -46,9 +46,21 @@ test('ensemblePredict: sin fuerza descarta (ligas solo validadas con el ensamble
   assert.equal(few.eligible, false);
 });
 
-test('ensemblePredict no cambia el over 1.5 (modelo principal)', () => {
-  const p = ensemblePredict(fixture, snap.history, input(team(1.3, 1.2), team(1.2, 1.3)), { asOf: now, line: 1.5 });
-  assert.deepEqual(p, predict(fixture, snap.history, { asOf: now, line: 1.5 }));
+test('ensemblePredict: over 1.5 con sus propios coeficientes; over 3.5 sigue con el modelo principal', () => {
+  const ratings = input(team(1.3, 1.2), team(1.2, 1.3));
+  const main = predict(fixture, snap.history, { asOf: now, line: 1.5 }), p = ensemblePredict(fixture, snap.history, ratings, { asOf: now, line: 1.5 });
+  assert.equal(p.modelVersion, ENSEMBLE_VERSION);
+  assert.equal(p.line, 1.5);
+  assert.equal('category' in p, false); // las categorías solo se midieron en over 2.5
+  assert.ok(Math.abs(p.probability - ensembleProbability({ poisson: main.poisson, strength: p.models.strength, leagueRate: main.leagueOverRate }, ENSEMBLE_15, 0.97)) < 1e-12);
+  assert.deepEqual(ensemblePredict(fixture, snap.history, ratings, { asOf: now, line: 3.5 }), predict(fixture, snap.history, { asOf: now, line: 3.5 }));
+});
+
+test('sin fuerza: requireStrength "all" descarta también el over 1.5; true solo el over 2.5', () => {
+  const run = requireStrength => generateBatch({ ...snap, fixtures: snap.fixtures.map(f => ({ ...f, ensembleInput: null, requireStrength })) },
+    { now, legs: 3, maxTickets: 1, ticketThresholds: [0.5], dreamer: false }).tickets.flatMap(t => t.selections);
+  assert.equal(run('all').length, 0);
+  assert.ok(run(true).every(x => x.market === 'OVER_1_5'));
 });
 
 test('categoryOf: solo A, B y C (nada medido por encima de ~80%)', () => {
