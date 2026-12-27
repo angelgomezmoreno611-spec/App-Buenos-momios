@@ -98,15 +98,16 @@ con partidos que no usa ningún otro ticket; se forma al final y `TICKET_DREAMER
 "El arriesgado del día" (`kind: 'risky'`) ya no se genera, pero la base y la app
 siguen leyendo tandas antiguas con él. La API liquida según el mercado de cada
 selección y el tamaño (`legs`) de cada ticket.
-**Tandas de 2 días** (`TICKET_DAYS`, 1–7, por defecto 2; 7 hasta el 2026-12-27): entran partidos de los días locales
-desde el día de la tanda (la demo usa 72 h). **No sale otra tanda mientras quede un ticket activo** (`activeTickets`:
-pendiente/revisión y último partido hace <4 días), con un tope (`blockingBatches`, `tickets.js`): a las 23:45 del último día
-de la tanda se dan por resueltos aunque falten resultados y sale la nueva, con el aviso «Aún no se actualizan los
-resultados de tu tanda del dd/mm. Aquí están tus nuevos tickets» (`new:<id>`). Si se resuelven antes, sale esa misma
-noche. Mientras esperan, avisa su estado (`statusNoticeAll`, clave `status:<día>`). settle sigue liquidando la tanda
-anterior. Ya no hay máximo semanal (`TICKET_WEEKLY_MAX` se quitó). Los avisos se envían en la misma ejecución.
-`/api/tickets` devuelve `batch` (la más reciente) y `batches` (además las que tienen tickets activos); la app muestra
-un selector "Tanda del dd/mm".
+**Ventanas**: tickets normales de 2 días (`TICKET_DAYS`) y soñadoras de 7 (`TICKET_DREAMER_DAYS`), ambas 1–7, en días locales
+desde el día de la tanda (la demo usa 72 h). **Cada tipo (normales, La soñadora, La soñadora 1.5) espera solo a los suyos**
+(`blockingTickets`, `tickets.js`): no sale otro mientras quede uno activo (`activeTickets`: pendiente/revisión y último
+partido hace <4 días), con un tope: a las 23:45 de su último día (`ticket.until`) se da por resuelto aunque falten resultados
+y el aviso dice «Aún no se actualizan los resultados de tu tanda del dd/mm». Una tanda puede traer solo normales o solo soñadoras
+(`maxTickets: 0` si no tocaban normales). **Los normales tienen prioridad**: `generateBatch` aparta los partidos que formarían
+los normales de los días siguientes antes de armar las soñadoras. Si no se forma nada y hay tickets activos, no se publica
+una tanda vacía: solo se avisa el estado (`statusNoticeAll`, clave `status:<día>`). Tanda nueva: aviso `new:<id>`. Los avisos se
+envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más reciente) y `batches` (además las que tienen tickets
+activos); la app muestra un selector "Tanda del dd/mm".
 
 **Backend** (`backend/`, Node ESM sin framework, sin dependencias de runtime):
 - `src/config.js` → `configuredApp(env)` es el único punto de cableado: según

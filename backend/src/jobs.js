@@ -1,4 +1,4 @@
-import { generateBatch, batchDay, addDays, resultOf, voidPostponed, DREAMER, DREAMER_15, activeTickets, blockingBatches, lastDay, statusNoticeAll, newBatchNotice } from './tickets.js';
+import { generateBatch, batchDay, addDays, resultOf, voidPostponed, DREAMER, DREAMER_15, activeTickets, blockingTickets, statusNoticeAll, newBatchNotice } from './tickets.js';
 import { deliverNotifications } from './push.js';
 import { lambdaFromOver15, featuresFromHistory } from './apifootball.js';
 import { findSameMatch, STALE_MS, NEAR_MS } from './fallback.js';
@@ -20,7 +20,7 @@ export function previousSeason(now = Date.now(), league = '') {
   return (d.getUTCMonth() >= 6 ? year : year - 1) - 1;
 }
 
-export async function runJob(kind, { repo, provider, push, timeZone, minProbability, csvLeagues, csvSync, market, legs, maxTickets, evidence, openLiga, dreamer, sameDay, days = sameDay ? 1 : null, ticketThresholds, backupOnly = [], fc = null, bsd = null, books = null, afEnabled, now = Date.now() }) {
+export async function runJob(kind, { repo, provider, push, timeZone, minProbability, csvLeagues, csvSync, market, legs, maxTickets, evidence, openLiga, dreamer, sameDay, days = sameDay ? 1 : null, dreamerDays = days, ticketThresholds, backupOnly = [], fc = null, bsd = null, books = null, afEnabled, now = Date.now() }) {
   const owner = await repo.acquireLock();
   if (!owner) return { skipped: true, reason: 'Hay otra tarea ejecutándose o se está respetando el límite del proveedor' };
   const deadline = Date.now() + 45_000;
@@ -37,16 +37,16 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
           return { queued, ...(delivery ? { sent: delivery.sent, failed: delivery.failed } : {}) };
         } catch (error) { return { error: error.message }; }
       };
-      // Sin tanda nueva mientras la anterior tenga tickets activos (solo se avisa su estado).
-      // Tope: la noche de su último día se dan por resueltos aunque falten resultados.
+      // Cada tipo de ticket espera solo a los suyos (`blockingTickets`); si ninguno toca hoy,
+      // solo se avisa el estado de los activos.
       const recent = repo.batchesSince ? await repo.batchesSince(addDays(day, -12)) : [await repo.latestBatch?.()].filter(Boolean);
       const latest = recent[0] ?? null, live = recent.filter(b => activeTickets(b, now).length);
-      const blocking = blockingBatches(recent, day, now, timeZone);
-      if (blocking.length) {
-        const next = addDays(blocking.map(b => lastDay(b, timeZone)).sort().at(-1), 1); // a más tardar
-        return { batchId: latest.id, kept: true, active: live.map(b => ({ day: b.day, tickets: activeTickets(b, now).map(t => t.number) })), nextBatch: next,
-          notice: await notify(`status:${day}`, latest.id, statusNoticeAll(live, now)) };
-      }
+      const blocking = blockingTickets(recent, day, now, timeZone), free = kind => !blocking.some(t => t.kind === kind);
+      const due = { regular: free('regular'), dreamer: Boolean(dreamer) && free('dreamer'), dreamer15: Boolean(dreamer) && free('dreamer15') };
+      const keep = async () => ({ batchId: latest.id, kept: true, active: live.map(b => ({ day: b.day, tickets: activeTickets(b, now).map(t => t.number) })),
+        ...(due.regular ? {} : { nextBatch: addDays(blocking.filter(t => t.kind === 'regular').map(t => t.until).sort().at(-1), 1) }), // a más tardar
+        notice: await notify(`status:${day}`, latest.id, statusNoticeAll(live, now)) });
+      if (!Object.values(due).some(Boolean)) return keep();
       const excludedIds = await repo.usedMatches(now);
       const snapshot = await provider.snapshot(now);
       // Temporadas anteriores guardadas: misma ventana de 400 días que usa model.js.
@@ -167,8 +167,10 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
           if (upcoming.length) snapshot.warnings = [...(snapshot.warnings ?? []), BSD_ATTRIBUTION];
         }
       }
-      const batch = generateBatch(snapshot, { now, timeZone, minProbability, excludedIds, market, legs, maxTickets, evidence, dreamer, day, days,
+      const batch = generateBatch(snapshot, { now, timeZone, minProbability, excludedIds, market, legs, maxTickets, evidence, ...due, day, days, dreamerDays,
         ticketThresholds, backupOnly: [...backupOnly, ...fcBackup, ...bsdBackup], blocked15: [...fcBlocked15, ...bsdBlocked15] });
+      // Sin tickets que publicar y con otros activos: se conservan los que ya hay a la vista.
+      if (!batch.tickets.length && live.length) return keep();
       let publishedId;
       try { publishedId = await repo.publish(batch); }
       catch (error) {

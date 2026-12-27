@@ -1039,3 +1039,10 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   en Melbet. Emparejamiento: 16/18 de los publicados; corregido para aceptar un solo equipo reconocido a la misma hora.
   Filiales protegidas (sameSquad). Emparejamiento final 18/18. Backend 142/142, Flutter 25/25, analyze limpio; dry-run de la 023 correcto.
   PRÓXIMO PASO: aprobación → 023 → ODDSPAPI_KEY en Vercel → commit y push → APK 11.
+- 2026-12-27: cafb1e2 EN PRODUCCIÓN: migración 023, ODDSPAPI_KEY en Vercel, push y APK app-v11 publicada (teléfono no conectado por USB: se
+  instala con el botón Actualizar). Job books probado en producción: 18/18 partidos, 18 filas en book_listings.
+- 2026-12-27: a pedido del usuario, soñadoras de 7 días (TICKET_DREAMER_DAYS) y normales de 2; cada tipo espera solo a los suyos. SIN push.
+  Simulación 28/12-03/01 con datos reales: sin reserva, La soñadora dejaba 0 normales (en vez de 2); con la reserva de partidos
+  para normales salen los 2 del 01/01 y la soñadora de 16 (4%) el 28/12; la de 6 no se forma esta semana. Backend 145/145.
+  Sin migración ni APK. PRÓXIMO PASO: aprobación → commit y push.
+- 2026-12-27: aprobado por el usuario; el cambio de soñadoras de 7 días se publica con este commit. PRÓXIMO PASO: revisar la tanda de las 23:45.

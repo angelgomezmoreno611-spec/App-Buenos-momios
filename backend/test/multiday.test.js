@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateBatch, activeTickets, blockingBatches, statusNotice, newBatchNotice, dayStart, addDays } from '../src/tickets.js';
+import { generateBatch, activeTickets, blockingTickets, statusNotice, newBatchNotice, dayStart, addDays, dayKey } from '../src/tickets.js';
 import { runJob } from '../src/jobs.js';
 import { demoSnapshot } from '../src/demo.js';
 
@@ -102,13 +102,63 @@ test('generate: la noche del segundo día sale tanda nueva aunque falten resulta
   assert.match(repo.calls.notices[0].body, /^Aún no se actualizan los resultados de tu tanda del 23\/11\. Aquí están tus nuevos tickets: 1\. Partidos del /);
 });
 
-test('blockingBatches: las tandas antiguas de 7 días bloquean hasta su último día', () => {
+test('blockingTickets: las tandas antiguas de 7 días bloquean hasta su último día', () => {
   const now = Date.parse('2026-11-28T06:45:00Z'), t = [ticket(1, 'pending', ['2026-11-28T20:00:00Z'])];
   const old = { day: '2026-11-22', until: '2026-11-28', tickets: t }, bare = { day: '2026-11-22', tickets: t };
   for (const b of [old, bare]) {
-    assert.equal(blockingBatches([b], '2026-11-28', now, tz).length, 1);
-    assert.equal(blockingBatches([b], '2026-11-29', now + DAY, tz).length, 0);
+    assert.equal(blockingTickets([b], '2026-11-28', now, tz).length, 1);
+    assert.equal(blockingTickets([b], '2026-11-29', now + DAY, tz).length, 0);
   }
+});
+
+test('generate: una soñadora de 7 días en juego no frena los normales, y al revés', async () => {
+  const now = Date.parse('2026-11-25T06:45:00Z'), snapshot = demoSnapshot(now), soon = new Date(now + DAY).toISOString();
+  const run = async (tickets, extra = {}) => {
+    const b = { id: 'b-24', day: '2026-11-24', until: '2026-11-30', tickets };
+    const repo = { ...fakeRepo(null), batchesSince: async () => [b] };
+    const out = await runJob('generate', { repo, provider: { competitions: () => [], snapshot: async () => structuredClone(snapshot) }, now, timeZone: tz,
+      legs: 3, days: 2, dreamerDays: 7, dreamer: true, minProbability: 0.5, ticketThresholds: [0.5], ...extra });
+    return { out, batch: repo.calls.published, notices: repo.calls.notices };
+  };
+  const both = [{ ...ticket(1, 'pending', [soon]), kind: 'dreamer', name: 'La soñadora', until: '2026-11-30' },
+    { ...ticket(2, 'pending', [soon]), kind: 'dreamer15', name: 'La soñadora 1.5', until: '2026-11-30' }];
+  const a = await run(both);
+  assert.deepEqual(a.batch.tickets.map(t => [t.kind, t.until]), [[undefined, '2026-11-26']]);
+  assert.equal(a.batch.until, '2026-11-26');
+  assert.match(a.notices[0].body, /^Sigue en juego: La soñadora y La soñadora 1\.5\. Aquí están tus nuevos tickets: 1\./);
+  // Normal en juego y soñadoras libres: no se crean normales ni se anuncian como faltantes.
+  const c = await run([{ ...ticket(1, 'pending', [soon]), until: '2026-11-25' }]);
+  assert.ok((c.batch?.tickets ?? []).every(t => t.kind?.startsWith('dreamer')));
+  if (c.batch) assert.deepEqual([c.batch.maxTickets, c.batch.missingMatches], [0, 0]);
+  // Toca un tipo pero no se forma nada: no se publica una tanda vacía que tape los activos.
+  const d = await run(both, { ticketThresholds: [0.95], minProbability: 0.95 });
+  assert.equal(d.batch, null);
+  assert.equal(d.out.kept, true);
+  assert.deepEqual(d.notices.map(n => n.key), ['status:2026-11-25']);
+});
+
+test('generateBatch: normales solo de 2 días y soñadoras de 7, sin repetir partidos', () => {
+  const now = Date.parse('2026-11-25T06:45:00Z'), base = demoSnapshot(now), src = base.fixtures;
+  const fixtures = Array.from({ length: 60 }, (_, i) => ({ ...src[i % src.length], id: `x${i}`, kickoff: new Date(now + (0.4 + (i % 6)) * DAY).toISOString() }));
+  const b = generateBatch({ ...base, fixtures }, { now, timeZone: tz, day: '2026-11-25', days: 2, dreamerDays: 7, dreamer: true, legs: 3, minProbability: 0.5, ticketThresholds: [0.5, 0.5] });
+  const local = x => dayKey(Date.parse(x.match.kickoff), tz);
+  for (const t of b.tickets.filter(t => !t.kind)) assert.ok(t.selections.every(x => local(x) <= '2026-11-26'));
+  const ids = b.tickets.flatMap(t => t.selections.map(x => x.match.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(b.tickets.some(t => !t.kind));
+  for (const t of b.tickets.filter(t => t.kind)) assert.equal(t.until, '2026-12-01');
+  console.log('# formados', b.tickets.map(t => t.kind ?? 'normal').join());
+});
+
+test('generateBatch: las soñadoras no gastan los partidos de los próximos tickets normales', () => {
+  const now = Date.parse('2026-11-25T06:45:00Z'), base = demoSnapshot(now), opts = { now, timeZone: tz, legs: 3, minProbability: 0.5, ticketThresholds: [0.5] };
+  // Todos los partidos caen el tercer día: hoy no hay normales, pero sí el día 27.
+  const fixtures = Array.from({ length: 40 }, (_, i) => ({ ...base.fixtures[i % base.fixtures.length], id: `x${i}`, kickoff: new Date(now + 2.5 * DAY).toISOString() }));
+  const next = generateBatch({ ...base, fixtures }, { ...opts, day: '2026-11-27', days: 2 }).tickets[0].selections.map(x => x.match.id);
+  const today = generateBatch({ ...base, fixtures }, { ...opts, day: '2026-11-25', days: 2, dreamerDays: 7, dreamer: true }).tickets;
+  assert.equal(next.length, 3);
+  assert.ok(today.length && today.every(t => t.kind?.startsWith('dreamer')));
+  assert.ok(today.every(t => t.selections.every(x => !next.includes(x.match.id))));
 });
 
 test('generate crea tanda nueva de 7 días y la avisa cuando ya no queda ningún ticket activo', async () => {
