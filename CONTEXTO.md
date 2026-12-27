@@ -990,3 +990,14 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   flutter analyze limpio, 21/21. Al aplicarse, ese ticket pasa a ganado y llega el aviso. Orden de
   despliegue: primero la 022 (si no, la base rechaza 'void' y settle falla), luego push y APK.
 
+- 2026-12-12: con aprobación del usuario: migración 022 aplicada, commit c88c198 y push (Vercel Ready).
+  Comprobado: settle de 01:50 UTC dejó fd-558810 en `void`, el ticket 0b296c14 pasó a `won` y su aviso
+  quedó `sent`. APK v9 publicada (release app-v9; la subida del script falló 3 veces y se subió a mano).
+  Propuesto y no hecho: aviso de partidos que siguen sin resultado varias horas después de terminar.
+- 2026-12-27: revisado y ampliado `CLAUDE.md` con `/init` (solo documentación): despliegue
+  y su orden, prefijos de ID por fuente, lock de 70 s entre jobs, lista completa de jobs, `import:bsd`,
+  aviso de API-Football suspendida (tomado de este archivo, no se volvió a comprobar). No se ejecutaron
+  pruebas.
+- 2026-12-27: a pedido del usuario, `backend/.env.example` y `README.md` puestos al día (tickets,
+  fuentes, jobs, modelos, ruta de Node). Las `TICKET_*` van comentadas para que manden los valores de
+  `config.js`. Comprobado: configuredApp arranca con la plantilla en demo y en live. Commit y push aprobados por el usuario.

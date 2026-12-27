@@ -1,8 +1,11 @@
 # Buenos Momios
 
 App Flutter con selecciones explicadas para **over 2.5 goles**: tres goles o más
-en 90 minutos más descuento. La API Node.js publica hasta cuatro tickets de
-cuatro partidos, consulta resultados y prepara avisos de tickets acertados.
+en 90 minutos más descuento. La API Node.js publica tandas de tres tickets de
+cuatro partidos (mínimo 67% por partido) y un ticket especial de ocho, «La
+soñadora». Si faltan partidos, cada over 2.5 se puede sustituir por dos over 1.5.
+Una tanda abarca hasta siete días y salen como máximo dos por semana. La API
+también consulta resultados y envía avisos.
 
 ## Continuar el desarrollo
 
@@ -44,17 +47,17 @@ de la app se guarda localmente; la API demo no almacena tandas de usuarios.
 
 ## Configurar datos reales
 
-1. Crear el proyecto de Supabase y aplicar en orden los SQL de
-   [supabase/migrations](supabase/migrations). En una base ya creada con `001`,
-   aplicar únicamente `002_saved_batches.sql` para este cambio. `003_match_history.sql` guarda el
-   histórico de temporadas anteriores que usa el generador. La migración
-   conserva las tandas antes guardadas al activar los avisos.
+1. Crear el proyecto de Supabase y aplicar en orden todos los SQL de
+   [supabase/migrations](supabase/migrations). En una base ya creada, aplicar
+   solo los que falten, antes de desplegar el backend que los necesita.
 2. Configurar las variables de [backend/.env.example](backend/.env.example) en
    `backend/.env` o en el entorno del servidor, usando `DATA_MODE=live`.
    Usar `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY`.
    `CRON_SECRET` requiere al menos 32 caracteres. El token de fútbol es necesario
    para los jobs de generación/liquidación; la API de lectura puede arrancar
-   mientras falta ese token. Firebase es opcional si no se envían avisos.
+   mientras falta ese token. `BSD_TOKEN` y `FOOTBALL_CHARTS_KEY` añaden más ligas
+   a los tickets. Las variables `TICKET_*` son opcionales: sin definirlas se usan
+   los valores actuales. Firebase es opcional si no se envían avisos.
 3. Arrancar el backend con `npm run dev` y disponer de una URL HTTPS para el
    cliente real. En web, configurar `ALLOWED_ORIGIN` con el origen del cliente.
 4. Ejecutar la app con las variables públicas de conexión:
@@ -101,9 +104,9 @@ cd mobile
 flutter run -d web-server --web-port=8080 --dart-define-from-file=config.local.json
 ```
 
-En este entorno Node está disponible en `/tmp/node-v22.23.4-linux-x64/bin`;
+En este entorno Node está disponible en `~/.local/opt/node-v22.23.4-linux-x64/bin`;
 si no está en PATH, ejecutar primero
-`export PATH="/tmp/node-v22.23.4-linux-x64/bin:$PATH"`.
+`export PATH="$HOME/.local/opt/node-v22.23.4-linux-x64/bin:$PATH"`.
 
 Para el desarrollo local se permite HTTP exclusivamente hacia localhost/loopback
 o el host del emulador Android, con `ALLOW_LOCAL_API=true` y compilación debug.
@@ -118,17 +121,19 @@ del servidor y reiniciar el backend.
 Referencia: [claves nuevas de Supabase](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
 
 La generación, liquidación y entrega de avisos se ejecutan mediante los endpoints
-protegidos `/api/jobs/generate`, `/api/jobs/settle` y `/api/jobs/notify`.
+protegidos `/api/jobs/generate`, `/api/jobs/settle` y `/api/jobs/notify`. Los jobs
+`csv`, `fc`, `bsd`, `discover` y `ratings` preparan los datos de las demás fuentes.
 `/api/jobs/history` descarga una vez la temporada anterior de cada liga y la guarda
 en `match_history`; `generate` la combina con la temporada actual para que el
 modelo tenga el mismo historial que en el backtest.
 [supabase/schedule.example.sql](supabase/schedule.example.sql) contiene el ejemplo
-de programación; no se activa automáticamente.
+de programación; no se activa automáticamente. Algunas migraciones (010, 011, 014,
+015, 018, 020 y 021) también programan jobs si pg_cron está activo.
 
 El guardado y el historial no necesitan Firebase. Los avisos requieren configurar
-Firebase de forma nativa en Android/iOS y compilar con `ENABLE_PUSH=true`.
-La configuración nativa y el envío a teléfonos reales siguen pendientes de
-verificación; no basta con activar esa variable.
+Firebase de forma nativa en Android/iOS y compilar con `ENABLE_PUSH=true`; no
+basta con activar esa variable. En Android, `tools/release-apk.sh` la activa si
+existe `mobile/android/app/google-services.json`.
 
 ## Guardado e historial
 
@@ -139,7 +144,7 @@ verificación; no basta con activar esa variable.
 - Guardar una tanda no registra dispositivos ni activa avisos. Activar los avisos
   sigue guardando la tanda automáticamente.
 - `saved_batches` tiene aislamiento por usuario mediante RLS; las escrituras
-  pasan por la API. Es necesario aplicar la migración 002 antes del nuevo backend.
+  pasan por la API.
 
 ## Información de partidos
 
@@ -184,17 +189,23 @@ de pruebas a la vez. En Flutter, usar siempre `flutter test --concurrency=1`.
 Android está configurado con un trabajador Gradle, heap Java de 1 GiB, sin
 compilación paralela ni daemons persistentes, y Kotlin dentro del proceso Gradle.
 Estos son límites de heap: los procesos pueden necesitar memoria nativa adicional.
-La compilación Android con este perfil todavía debe verificarse en un entorno
-con SDK Android. Preferir teléfono físico o navegador al trabajar en esta laptop.
+Los APK publicados se compilan con `tools/release-apk.sh`. Preferir teléfono físico o navegador al trabajar en esta laptop.
 
 Referencias de las opciones: [configuración Gradle](https://docs.gradle.org/current/userguide/build_environment.html)
 y [estrategias del compilador Kotlin](https://kotlinlang.org/docs/gradle-compilation-and-caches.html).
 
 ## Estado del modelo
 
-Baseline Poisson con suavizado, muestras por condición local/visitante y controles
-temporales. Las probabilidades todavía no están calibradas. El modelo no incluye
-cuotas, lesiones, alineaciones, clima ni xG; no calcula rentabilidad.
+El modelo base es Poisson con suavizado, muestras por condición local/visitante y
+controles temporales; sus probabilidades no están calibradas. En las ligas de
+Bzzoiro Sports Data, el over 2.5 usa un ensamble calibrado (Poisson, fuerza de los
+equipos y tasa de la liga). La Champions usa solo el modelo de fuerza, y las ligas
+de API-Football y Football Charts, un modelo de forma. Ninguno incluye cuotas,
+lesiones, alineaciones, clima ni xG; no se calcula rentabilidad.
+
+En el backtest (2025-07 a 2026-11), el ensamble acertó el 73.9% de 483 selecciones
+con probabilidad de 67% o más. El rendimiento real de lo publicado se consulta en
+la app, en «El análisis».
 
 Histórico para evaluar el modelo: `npm run import:openfootball` descarga las
 temporadas 2019-20 a 2024-25 de cinco ligas (OpenFootball, CC0) a

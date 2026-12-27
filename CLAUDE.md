@@ -7,6 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Antes de cada bloque de trabajo, leer `CONTEXTO.md` (estado verificado, decisiones,
   pendientes y próximo paso) y `TAREAS.md` (lista de tareas en curso con bitácora). Actualizarlo al terminar cada bloque, en español,
   distinguiendo lo comprobado de lo supuesto. Nunca escribir credenciales en él.
+  `CONTEXTO.md` es largo y cronológico: el estado actual son las **últimas** entradas
+  (`tail -c 9000 CONTEXTO.md`); «Próximo paso exacto» y las secciones del principio son antiguas.
 - **Laptop con poca RAM**: un solo proceso pesado a la vez (pruebas, análisis o
   compilación); no usar agentes paralelos ni emuladores Android por defecto.
   Si falta memoria, reducir trabajo/concurrencia antes de subir límites.
@@ -30,9 +32,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     `backend/`, ya vinculado). Variables: `vercel env ls production`.
 - Remoto Git: `origin` → github.com/angelgomezmoreno611-spec/App-Buenos-momios (público), rama `main`.
 
+## Despliegue (producción)
+
+- **Push a `main` = despliegue**: Vercel publica el backend solo. Pedir aprobación al usuario antes
+  de hacer push, aplicar migraciones o publicar un APK.
+- Orden cuando el código depende de la base: migración → push → APK.
+- Los valores por defecto reales están en `backend/src/config.js`; si cambian, actualizar también
+  `backend/.env.example` y `README.md`.
+
 ## Comandos
 
-Backend (`cd backend`):
+Backend (`cd backend`; la primera vez, `npm ci`):
 
 ```bash
 npm test                                  # todos los archivos en serie
@@ -49,6 +59,7 @@ npm run tune -- data/openfootball.json [AAAA-MM-DD val] [AAAA-MM-DD prueba] # b�
 npm run backtest:form -- data/openfootball.json [--test=AAAA-MM-DD] # backtest del modelo de forma (formPredict)
 npm run import:csv -- D2,F2 [temporadas]   # descarga única de CSV football-data.co.uk para backtest (cuenta para la política de descargas)
 npm run import:fc -- brazil2,korea1|all    # Football Charts para backtest (gasta cuota diaria; reanudable en data/fc/)
+npm run import:bsd                         # historial de BSD: carga bsd_matches en Supabase (escribe en producción)
 npm run backtest:ensemble [-- desde prueba] # ensamble over 2.5 con data/bsd (~4 min): ajusta y mide sin fuga
 ```
 
@@ -58,6 +69,7 @@ Mobile (`cd mobile`):
 flutter analyze
 flutter test --concurrency=1
 flutter test --concurrency=1 test/football_test.dart
+flutter test --concurrency=1 --plain-name "texto"   # pruebas por nombre
 flutter run -d web-server --web-port=8080 --dart-define=APP_MODE=demo
 flutter run -d web-server --web-port=8080 --dart-define-from-file=config.local.json
 flutter build web --dart-define=APP_MODE=demo
@@ -102,11 +114,18 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   de lectura arranca sin `FOOTBALL_DATA_TOKEN`; solo los jobs lo exigen (503).
 - Flujo de tickets: `model.js` (Poisson con suavizado, no calibrado) →
   `tickets.js` (`generateBatch`, `ticketStatus`) → `jobs.js` (`runJob` para
-  `history`/`csv`/`generate`/`settle`/`notify`, llamados por `/api/jobs/*` con `CRON_SECRET`;
+  `history`/`csv`/`fc`/`bsd`/`ratings`/`generate`/`settle`/`notify`, llamados por `/api/jobs/*`
+  con `CRON_SECRET`; `discover` va aparte, en `discover.js`;
   `history` guarda la temporada anterior en `match_history` y `generate` la combina
   con la temporada actual) →
   `repository.js` (`SupabaseRepository`, REST de Supabase con clave secreta) y
   `push.js` (Firebase, opcional). `demo.js` genera datos sintéticos.
+- El prefijo del ID de partido indica la fuente y cómo lo liquida settle: `fd-` football-data.org,
+  `fdu-` CSV, `oldb-` OpenLigaDB, `af-` API-Football, `fc-` Football Charts, `bsd-` BSD.
+- Todos los jobs salvo `discover` comparten un lock (`acquire_job_lock`, 001) que exige además 70 s
+  entre inicios; si está ocupado, el job responde `skipped` sin error. Por eso los minutos de cron
+  van escalonados: un horario nuevo no debe coincidir con otro. Cada job corta su trabajo a los
+  ~45 s (`maxDuration` de Vercel: 60 s).
 - Los jobs **no** se programan en Vercel: los dispara pg_cron + pg_net desde
   Supabase (URL y secreto en Vault), según `supabase/schedule.example.sql`. Los
   cambios de horario van como migración (010, 011, 014 usan `cron.schedule`, que no
@@ -134,6 +153,8 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   partido no tiene análisis, generate calcula la forma con los resultados guardados
   (`featuresFromHistory`) y discover no gasta consulta en él; discover solo analiza
   partidos del día de la próxima tanda (desde las 19:00 locales, los de mañana). IDs `af-`. `AF_DISCOVERY=false` lo apaga. Uso diario en `af_usage`.
+  **Cuenta suspendida** según las pruebas de 2026-11-22 (seguía así el 2026-12-10): no contar con
+  esta fuente sin comprobarla antes.
 - `src/footballcharts.js`: Football Charts (clave gratis `FOOTBALL_CHARTS_KEY`, 200/día,
   uso personal con atribución). Job `fc` (migración 014, 2 veces al día, ≤10 ligas por
   vuelta, tabla `fc_matches` de la 013; la 021 añade 19:08 y 22:08 UTC, donde solo entran ligas con
