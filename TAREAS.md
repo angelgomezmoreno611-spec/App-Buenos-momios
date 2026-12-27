@@ -14,7 +14,7 @@ Estados: ⏳ pendiente · 🔧 en proceso · ✅ hecho · ⏸️ en espera.
 | 8 | Tickets de hasta 7 días (umbral 0.67), aviso diario 23:45 y tickets nuevos al resolverse todos; arreglar aviso de ticket ganado | ✅ en producción · ⏳ instalar APK v6 | Causa del aviso: ningún teléfono registrado (`devices` vacía). La app ahora activa los avisos sola. 016, código y APK v6 publicados. Backend 95/95, app 19/19. |
 | 9 | Medir el efecto de las bajas (bsd_absences) en los goles y, si sirve, meterlas al modelo | ⏳ juntando datos | Se guardan desde el 2026-11-22; revisar en febrero 2027. El ajuste por contexto de copa (ida/vuelta/final) se midió y no se usa (inestable). |
 | 10 | Ensamble over 2.5 (liga + fuerza, logística calibrada) en ligas BSD + Bundesliga/Eredivisie/Saudi; panel de rendimiento real | ✅ en producción (20ba7b0) · ✅ APK v8 publicada | Backtest sin fuga: prueba ≥0.67 73.9% (483) vs 69.3% (797). Consenso entre modelos y recorte de goleadas probados: no sirven. Backend 126/126, Flutter 21/21. |
-| 11 | Ensamble en todas las fuentes (2.5 y 1.5), carga de la temporada anterior de Football Charts y rediseño de la app | 🔧 código y pruebas listos · ⏳ aprobación para cargar, subir y publicar APK | Football Charts ≥0.67: 67.2% → 71.6% en backtest. Revisar el panel por modelo a finales de enero de 2027. |
+| 11 | Ensamble en todas las fuentes (2.5 y 1.5), carga de la temporada anterior de Football Charts y rediseño de la app | ✅ en producción (be5234a) · ✅ APK app-v10 publicada | Football Charts ≥0.67: 67.2% → 71.6% en backtest. Revisar el panel por modelo a finales de enero de 2027. |
 | 4 | Plan de pago de API-Football | ⏸️ en espera | Solo si 1-3 no alcanzan. Revisar precio antes. |
 
 ## Bitácora

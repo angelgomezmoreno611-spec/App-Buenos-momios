@@ -49,14 +49,14 @@ export const MARKETS = Object.freeze({ OVER_1_5: { line: 1.5, goals: 2 }, OVER_2
 const AF_BAD_OVER_2_5 = ['af-79', 'af-62', 'af-136', 'af-180', 'af-141', 'af-218', 'af-283', 'af-98', 'af-128'];
 const AF_BAD_OVER_1_5 = ['af-62', 'af-136', 'af-180', 'af-141', 'af-283', 'af-98', 'af-128'];
 export const MARKET_BLOCKED = Object.freeze({ OVER_1_5: ['PD', 'SA', ...AF_BAD_OVER_1_5], OVER_2_5: AF_BAD_OVER_2_5, OVER_3_5: [] });
-// "La soñadora": un ticket largo de 8 over 2.5 con los partidos que no usan los
+// "La soñadora": un ticket largo de 6 over 2.5 (8 hasta el 2026-12-27) con los partidos que no usan los
 // tickets normales. Mínimo 0.67 por selección (igual que los tickets normales; antes
 // 0.60), también en partidos de API-Football. Backtest principal ≥0.67 ≈ 70%; ensamble
-// BSD ≥0.67 73.9% (483). Ticket ≈ 0.7^8 ≈ 6% (1 de cada 17), suponiendo independencia.
-export const DREAMER = Object.freeze({ name: 'La soñadora', market: 'OVER_2_5', picks: 8, min: 0.67 });
+// BSD ≥0.67 73.9% (483). Ticket ≈ 0.71^6 ≈ 13% (1 de cada 8), suponiendo independencia.
+export const DREAMER = Object.freeze({ name: 'La soñadora', market: 'OVER_2_5', picks: 6, min: 0.67 });
 
 // Con `alt15` (respaldo over 1.5), cada over 2.5 que falte se cambia por 2 over 1.5
-// con probabilidad ≥ √min (≈0.82): de 8 a 16 partidos.
+// con probabilidad ≥ √min (≈0.82): de 6 a 12 partidos.
 export function dreamerTicket(fixtures, history, { now, usedIds, number, alt15 = null, backupOnly = [] }) {
   const used = new Set(usedIds), { market, picks, min, name } = DREAMER, line = MARKETS[market].line;
   const ranked = fixtures.filter(f => !used.has(f.id) && !MARKET_BLOCKED[market].includes(f.league.id) && !backupOnly.includes(f.league.id))

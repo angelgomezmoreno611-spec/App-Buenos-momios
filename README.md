@@ -2,7 +2,7 @@
 
 App Flutter con selecciones explicadas para **over 2.5 goles**: tres goles o más
 en 90 minutos más descuento. La API Node.js publica tandas de tres tickets de
-tres partidos (mínimo 67% por partido) y un ticket especial de ocho, «La
+tres partidos (mínimo 67% por partido) y un ticket especial de seis, «La
 soñadora». Si faltan partidos, cada over 2.5 se puede sustituir por dos over 1.5.
 Una tanda abarca hasta siete días y salen como máximo dos por semana. La API
 también consulta resultados y envía avisos.

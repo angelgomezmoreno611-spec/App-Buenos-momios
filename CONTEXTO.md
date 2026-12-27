@@ -1017,3 +1017,7 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   Diseño: skill frontend-design (ya instalada). Tema "quiniela impresa" (theme.dart, ticket_card.dart, letra Barlow OFL
   en assets/fonts), claro en vez de oscuro. Falta APK para verlo en el teléfono.
   Pruebas: backend 134/134, Flutter 23/23, analyze limpio. Con aprobación del usuario: tickets de 3 partidos por defecto (config.js; Vercel no define TICKET_*), historial cargado en fc_matches (3570 → 7034 filas, ninguna previa alterada, sin duplicados), push y APK.
+- 2026-12-27: be5234a en producción (Vercel Ready, /api/health ok) y APK app-v10 publicada. Pendiente: que el usuario la instale; comprobar la
+  primera tanda con el ensamble y 3 partidos (generate 23:45, si hay cupo de 2 por semana).
+- 2026-12-27: a pedido del usuario, La soñadora pasa de 8 a 6 partidos (respaldo hasta 12; sin migración, la 017 admite 6-16).
+  Backend 134/134. Aplica desde la próxima tanda. No requiere APK (la app muestra los partidos que traiga).

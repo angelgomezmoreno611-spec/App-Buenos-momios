@@ -106,7 +106,7 @@ export function configuredApp(env = process.env) {
   };
   return createApp({ ...common, csvLeagues, openLiga, market, legs, minProbability, ticketThresholds, backupOnly, fc, bsd,
     maxTickets: ticketThresholds?.length ?? maxTickets,
-    // Ticket "La soñadora" (8 over 2.5): TICKET_DREAMER=false lo apaga.
+    // Ticket "La soñadora" (6 over 2.5): TICKET_DREAMER=false lo apaga.
     dreamer: env.TICKET_DREAMER?.trim() !== 'false',
     // Partidos de los próximos `days` días (hora local); la tanda sigue hasta resolverse.
     days, weeklyMax,

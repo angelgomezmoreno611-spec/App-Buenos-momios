@@ -90,8 +90,8 @@ los partidos que no son candidatos a over 2.5) por tanda, sin repetir
 partidos (`TICKET_COUNT`, `TICKET_MARKET`, `TICKET_LEGS` = 3 (por defecto), 4 o 6; over 1.5 con 6 partidos y
 umbral 0.80 sigue disponible y ahí se excluyen LaLiga y Serie A, `MARKET_BLOCKED`).
 Además, el ticket especial **"La soñadora"** (`dreamerTicket`, `kind: 'dreamer'`):
-8 over 2.5 (≥0.67 desde 2026-12-10, antes 0.60; también en partidos de API-Football; mismo respaldo de 2 over 1.5
-con ≥0.82 por cada over 2.5 que falte, hasta 16 partidos; migraciones 012 y 017) con partidos que no usan los normales; `TICKET_DREAMER=false` lo
+6 over 2.5 (8 hasta el 2026-12-27; ≥0.67 desde 2026-12-10, antes 0.60; también en partidos de API-Football; mismo respaldo de 2 over 1.5
+con ≥0.82 por cada over 2.5 que falte, hasta 12 partidos; migraciones 012 y 017) con partidos que no usan los normales; `TICKET_DREAMER=false` lo
 apaga. Requiere migración 008; si la base lo rechaza, la tanda se publica sin él.
 "El arriesgado del día" (`kind: 'risky'`) ya no se genera, pero la base y la app
 siguen leyendo tandas antiguas con él. La API liquida según el mercado de cada
