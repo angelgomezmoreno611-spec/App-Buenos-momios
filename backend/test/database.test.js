@@ -256,6 +256,19 @@ test('PostgreSQL acepta La soñadora con 6 partidos y rechaza otros tamaños', a
   short.tickets = [{ ...dreamer, id: randomUUID(), selections: dreamer.selections.slice(0, 4).map(s => ({ ...s, match: { ...s.match, id: `${s.match.id}-${randomUUID()}` } })) }];
   await assert.rejects(publish(short), /de seis a dieciséis partidos/);
 });
+test('PostgreSQL acepta 4 normales + las dos soñadoras; la de over 1.5 exige 16 partidos', async () => {
+  const kickoff = '2099-11-02T18:00:00Z';
+  const ticket = (number, kind, legs, market) => ({ id: randomUUID(), number, ...(kind === 'regular' ? {} : { kind }), status: 'pending', probability: 0.06,
+    selections: Array.from({ length: legs }, () => ({ match: { id: `s15-${randomUUID()}`, kickoff }, market, prediction: {}, result: 'pending', score: null })) });
+  const make = (day, tickets) => ({ id: randomUUID(), day, mode: 'live', tickets });
+  const both = [1, 2, 3, 4].map(n => ticket(n, 'regular', 3, 'OVER_2_5')).concat(ticket(5, 'dreamer', 6, 'OVER_2_5'), ticket(6, 'dreamer15', 16, 'OVER_1_5'));
+  await publish(make('2099-11-01', both));
+  assert.equal((await db.query('select legs from public.tickets where id = $1', [both[5].id])).rows[0].legs, 16);
+  await assert.rejects(publish(make('2099-11-03', [ticket(1, 'dreamer15', 15, 'OVER_1_5')])), /dieciséis partidos/);
+  await assert.rejects(publish(make('2099-11-04', [ticket(1, 'dreamer15', 16, 'OVER_1_5'), ticket(2, 'dreamer15', 16, 'OVER_1_5')])), /Lote inválido/);
+  await assert.rejects(db.exec('set role anon; select * from public.book_listings;'), /permission denied/);
+  await db.exec('reset role;');
+});
 test('af_matches valida ids y marcador; af_league_rates resume over 1.5 por liga', async () => {
   await db.exec(`insert into public.af_matches(id, league_id, league_name, kickoff, home_id, home_name, away_id, away_name, status, home_goals, away_goals) values
     ('af-1', 9, 'L', now() - interval '2 days', 'a', 'A', 'b', 'B', 'FINISHED', 1, 1),

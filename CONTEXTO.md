@@ -1021,3 +1021,21 @@ No se dejaron servidores activos ni se desplegó el proyecto.
   primera tanda con el ensamble y 3 partidos (generate 23:45, si hay cupo de 2 por semana).
 - 2026-12-27: a pedido del usuario, La soñadora pasa de 8 a 6 partidos (respaldo hasta 12; sin migración, la 017 admite 6-16).
   Backend 134/134. Aplica desde la próxima tanda. No requiere APK (la app muestra los partidos que traiga).
+- 2026-12-27: a pedido del usuario, La soñadora 1.5 (16 over 1.5 ≥0.80, sin repetir partidos) y disponibilidad en
+  1xBet/Melbet. Código local, SIN commit, migración 023 sin aplicar. Simulación sin publicar (17 s): 2 tickets de 3, soñadora
+  de 6 no se forma, la de 16 sí (4.0%). Sus 16 partidos quedan usados y no pueden entrar en la tanda siguiente.
+  BSD solo da cuotas por casa en su plan de $5/mes (403 bookmakers_not_entitled); OddsPapi v4 anuncia 1xbet y melbet
+  gratis (250/mes). NO comprobado con clave real: formato según su documentación y emparejamiento con pruebas simuladas.
+  Backend 141/141, Flutter 25/25, analyze limpio.
+- 2026-12-27: a pedido del usuario, tandas de 2 días (antes 7) y sin tanda nueva mientras haya tickets activos; a las 23:45 del
+  segundo día sale igual y el aviso dice que aún no se actualizan los resultados. Se quitó TICKET_WEEKLY_MAX. SIN commit.
+  Backend 141/141. Producción (lectura): solo sigue activa La soñadora del 25/12 (hasta el 31/12); la próxima tanda sale al
+  resolverse o, a más tardar, el 31/12 a las 23:45. Simulación con partidos reales sin publicar: tandas que empiezan del
+  28 al 31/12: 0 tickets; 01/01: 2; 02/01: 3; 03/01: 0; NINGUNA forma las soñadoras de 6 ni de 16. Con 3 días: 28/12 0, 31/12 2,
+  01/01 3, tampoco soñadoras. Es parón invernal: NO comprobado en semanas normales. No repetir la simulación seguido (cuota football-data).
+  PRÓXIMO PASO: aprobación del usuario → migración 023 → commit y push → APK 11. Después, ODDSPAPI_KEY y probar nombres.
+- 2026-12-27: ODDSPAPI_KEY recibida y guardada en backend/.env (falta en Vercel). Probada con datos reales: 374 partidos a 9 días.
+  La lista «melbet» de OddsPapi es IDÉNTICA a la de 1xBet (ids y cuotas de un partido, enlaces a 22bet.com): la app dice «Probablemente»
+  en Melbet. Emparejamiento: 16/18 de los publicados; corregido para aceptar un solo equipo reconocido a la misma hora.
+  Filiales protegidas (sameSquad). Emparejamiento final 18/18. Backend 142/142, Flutter 25/25, analyze limpio; dry-run de la 023 correcto.
+  PRÓXIMO PASO: aprobación → 023 → ODDSPAPI_KEY en Vercel → commit y push → APK 11.

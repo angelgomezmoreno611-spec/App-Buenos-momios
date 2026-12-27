@@ -33,13 +33,8 @@ class Batch {
       .toList();
   List<Ticket> get regularTickets =>
       tickets.where((t) => !t.isSpecial).toList();
-  // Ticket especial: "La soñadora" (o "El arriesgado del día" en tandas antiguas).
-  Ticket? get specialTicket {
-    for (final t in tickets) {
-      if (t.isSpecial) return t;
-    }
-    return null;
-  }
+  // Tickets especiales: las soñadoras (o "El arriesgado del día" en tandas antiguas).
+  List<Ticket> get specialTickets => tickets.where((t) => t.isSpecial).toList();
 
   int get uniqueMatches => tickets.fold(0, (n, t) => n + t.legs);
 }
@@ -83,7 +78,7 @@ class Ticket {
   double? get threshold => (data['threshold'] as num?)?.toDouble();
   String get kind => data['kind'] as String? ?? 'regular';
   bool get isRisky => kind == 'risky';
-  bool get isDreamer => kind == 'dreamer';
+  bool get isDreamer => kind == 'dreamer' || kind == 'dreamer15';
   bool get isSpecial => kind != 'regular';
   String get title => isSpecial
       ? (data['name'] as String? ??
@@ -122,8 +117,23 @@ class Pick {
   double get probability => (prediction['probability'] as num).toDouble();
   List<String> get reasons => List<String>.from(prediction['reasons'] as List);
 
+  /// Casas de apuestas revisadas (clave: '1xbet', 'melbet').
+  BookListing? book(String slug) {
+    final books = data['books'];
+    final book = books is Map ? books[slug] : null;
+    return book is Map ? BookListing(Map<String, dynamic>.from(book)) : null;
+  }
+
   /// Nivel A/B/C: solo existe en probabilidades calibradas (ensamble).
   String? get category => prediction['category'] as String?;
+}
+
+/// Si una casa de apuestas ya tenía el partido en la última revisión.
+class BookListing {
+  final Json data;
+  BookListing(this.data);
+  bool get listed => data['listed'] == true;
+  DateTime? get at => DateTime.tryParse('${data['at']}')?.toLocal();
 }
 
 String percent(double p) => '${(p * 100).toStringAsFixed(1)}%';

@@ -88,6 +88,19 @@ export class SupabaseRepository {
   async pendingMatches(now = Date.now()) {
     return this.request(`selections?result=in.(pending,review)&kickoff=lte.${encodeURIComponent(new Date(now).toISOString())}&select=match_id,market,result,kickoff,batch_id&order=kickoff.asc&limit=1000`);
   }
+  // Partidos publicados que faltan por jugarse (job books).
+  async upcomingSelections(now = Date.now()) {
+    return this.request(`selections?result=eq.pending&kickoff=gt.${encodeURIComponent(new Date(now).toISOString())}&select=match_id,kickoff,batch_id&order=kickoff.asc&limit=1000`);
+  }
+  async bookListings(now = Date.now()) {
+    const rows = await this.request(`book_listings?kickoff=gt.${encodeURIComponent(new Date(now).toISOString())}&select=match_id,books&limit=1000`);
+    return new Map(rows.map(r => [r.match_id, r.books]));
+  }
+  async storeBookListings(rows, before) {
+    if (rows.length) await this.request('book_listings?on_conflict=match_id', { method: 'POST', body: rows,
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    await this.request(`book_listings?kickoff=lt.${encodeURIComponent(new Date(before).toISOString())}`, { method: 'DELETE' });
+  }
   // Datos de cada partido publicado (nombres, hora), sacados del payload de sus tandas.
   async selectionMatches(batchIds) {
     const out = new Map();

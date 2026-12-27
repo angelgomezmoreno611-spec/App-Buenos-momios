@@ -17,11 +17,13 @@ export function teamTokens(name) {
 // Mismo club: cada palabra del nombre más corto aparece en el otro (o una es prefijo de
 // la otra con ≥4 letras: "Aalesund" / "Aalesunds"). "II", "U23", "W" deben coincidir.
 const MARKS = ['ii', 'iii', 'b', 'u23', 'u21', 'u19', 'w', 'women', 'women\'s', 'jong'];
+const markOf = t => t.filter(w => MARKS.includes(w)).sort().join(' ');
+// Ambos nombres son del primer equipo o de la misma filial (II, U21, femenino…).
+export const sameSquad = (a, b) => markOf(teamTokens(a)) === markOf(teamTokens(b));
 export function sameTeam(a, b) {
   const x = teamTokens(a), y = teamTokens(b);
   if (!x.length || !y.length) return false;
-  const mark = t => t.filter(w => MARKS.includes(w)).sort().join(' ');
-  if (mark(x) !== mark(y)) return false;
+  if (markOf(x) !== markOf(y)) return false;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   const hit = (s, l) => s === l || (Math.min(s.length, l.length) >= 4 && (s.startsWith(l) || l.startsWith(s)));
   return short.every(s => long.some(l => hit(s, l)));

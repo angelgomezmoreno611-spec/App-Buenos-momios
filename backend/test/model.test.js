@@ -306,3 +306,29 @@ test('ligas re-validadas: bloqueadas en over 2.5 por API-Football; Austria solo 
   assert.ok(MARKET_BLOCKED.OVER_1_5.includes('af-98') && AF_ANALYSIS_SKIP.has(98) && !AF_ANALYSIS_SKIP.has(218));
   assert.ok(COVERED_LEAGUES.has(79) && CSV_VALIDATION.OVER_1_5.D2 && !CSV_VALIDATION.OVER_2_5.D2);
 });
+
+test('La soñadora 1.5: exactamente 16 over 1.5 sin repetir partidos de ningún otro ticket', async () => {
+  const { DREAMER_15, dreamer15Ticket } = await import('../src/tickets.js');
+  const { formPredict } = await import('../src/apifootball.js');
+  const now = Date.parse('2026-11-05T17:00:00Z'), base = demoSnapshot(now), kick = new Date(now + 5 * 3_600_000).toISOString();
+  let n = 0;
+  const form = g => { const id = n++; return { id: `af-${id}`, league: { id: 'af-9', name: 'Liga X' }, home: { id: `h${id}`, name: `H${id}` },
+    away: { id: `a${id}`, name: `A${id}` }, kickoff: kick, status: 'TIMED',
+    formFeatures: { homePlayed: 8, awayPlayed: 8, homeFor: g / 2, homeAgainst: g / 2, awayFor: g / 2, awayAgainst: g / 2,
+      homeLast5For: g / 2, homeLast5Against: g / 2, awayLast5For: g / 2, awayLast5Against: g / 2 } }; };
+  const p = (g, line) => formPredict(form(g), form(g).formFeatures, { line, asOf: now }).probability;
+  const grid = Array.from({ length: 300 }, (_, i) => 2 + i * 0.01);
+  const g25 = grid.find(g => p(g, 2.5) >= 0.7), g15 = grid.find(g => p(g, 2.5) < 0.67 && p(g, 1.5) >= 0.82);
+  n = 0;
+  // 3 + 6 over 2.5 para el ticket normal y La soñadora, y los de over 1.5 para la nueva.
+  const run = count => { n = 0; return generateBatch({ ...base, fixtures: [...Array.from({ length: 9 }, () => form(g25)), ...Array.from({ length: count }, () => form(g15))] },
+    { now, legs: 3, dreamer: true, ticketThresholds: [0.67] }); };
+  const batch = run(16), t = batch.tickets.at(-1);
+  assert.deepEqual(batch.tickets.map(x => [x.kind ?? 'regular', x.number, x.selections.length]), [['regular', 1, 3], ['dreamer', 2, 6], ['dreamer15', 3, 16]]);
+  assert.ok(t.selections.every(s => s.market === 'OVER_1_5' && s.prediction.probability >= DREAMER_15.min && !('form' in s)));
+  const ids = batch.tickets.flatMap(x => x.selections.map(s => s.match.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(batch.rejections.every(r => !ids.includes(r.matchId)));
+  assert.equal(run(15).tickets.some(x => x.kind === 'dreamer15'), false);
+  assert.equal(dreamer15Ticket([], { usedIds: [], number: 1 }), null);
+});

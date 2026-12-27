@@ -12,6 +12,7 @@ import 'football_screen.dart';
 import 'performance.dart';
 import 'theme.dart';
 import 'ticket_card.dart';
+import 'books.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -351,7 +352,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     : ticket.lineLabel == 'mixto'
                     ? 'Ticket con respaldo: cada over 2.5 que faltó se cambió por 2 over 1.5. Over 2.5 = 3 goles o más; over 1.5 = 2 goles o más, en 90 minutos más descuento.'
                     : ticket.isDreamer
-                    ? 'Ticket soñador de alto riesgo: ${ticket.legs} partidos over 2.5 (3 goles o más) en 90 minutos más descuento.'
+                    ? 'Ticket soñador de alto riesgo: ${ticket.legs} partidos over ${ticket.lineLabel} (${ticket.picks.first.goalsNeeded} goles o más) en 90 minutos más descuento.'
                     : 'Over ${ticket.lineLabel} significa ${ticket.picks.isEmpty ? 2 : ticket.picks.first.goalsNeeded} goles o más en 90 minutos más descuento.',
               ].join(' '),
               style: const TextStyle(color: tintaSuave, height: 1.5),
@@ -399,6 +400,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                         if (pick.score != null) Label(pick.score!),
                       ],
                     ),
+                    if (pick.result == 'pending' &&
+                        pick.kickoff.isAfter(DateTime.now())) ...[
+                      const SizedBox(height: 16),
+                      BookAvailability(pick: pick, onNotice: _notice),
+                    ],
                     const SizedBox(height: 16),
                     for (final reason in pick.reasons)
                       Padding(
@@ -649,13 +655,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                     i++
                   )
                     SizedBox(width: width, child: _emptyTicket(i + 1)),
-                  // El ticket especial va aparte, al final, para no confundirlo.
-                  if (_batch!.specialTicket != null)
+                  // Los especiales van aparte, al final, para no confundirlos.
+                  for (final special in _batch!.specialTickets)
                     SizedBox(
                       width: width,
                       child: TicketCard(
-                        ticket: _batch!.specialTicket!,
-                        onTap: () => _showTicket(_batch!.specialTicket!),
+                        ticket: special,
+                        onTap: () => _showTicket(special),
                       ),
                     ),
                 ],

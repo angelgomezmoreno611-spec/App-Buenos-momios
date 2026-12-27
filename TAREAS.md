@@ -15,6 +15,8 @@ Estados: ⏳ pendiente · 🔧 en proceso · ✅ hecho · ⏸️ en espera.
 | 9 | Medir el efecto de las bajas (bsd_absences) en los goles y, si sirve, meterlas al modelo | ⏳ juntando datos | Se guardan desde el 2026-11-22; revisar en febrero 2027. El ajuste por contexto de copa (ida/vuelta/final) se midió y no se usa (inestable). |
 | 10 | Ensamble over 2.5 (liga + fuerza, logística calibrada) en ligas BSD + Bundesliga/Eredivisie/Saudi; panel de rendimiento real | ✅ en producción (20ba7b0) · ✅ APK v8 publicada | Backtest sin fuga: prueba ≥0.67 73.9% (483) vs 69.3% (797). Consenso entre modelos y recorte de goleadas probados: no sirven. Backend 126/126, Flutter 21/21. |
 | 11 | Ensamble en todas las fuentes (2.5 y 1.5), carga de la temporada anterior de Football Charts y rediseño de la app | ✅ en producción (be5234a) · ✅ APK app-v10 publicada | Football Charts ≥0.67: 67.2% → 71.6% en backtest. Revisar el panel por modelo a finales de enero de 2027. |
+| 12 | La soñadora 1.5 (16 over 1.5) y aviso de si 1xBet/Melbet ya tienen el partido | 🔧 código y pruebas listos · ⏳ clave de OddsPapi y aprobación para la 023, push y APK | Al tener la clave: comprobar el emparejamiento de nombres con partidos reales. |
+| 13 | Tandas de 2 días; ninguna nueva con tickets activos, salvo a las 23:45 del segundo día (con aviso si faltan resultados) | 🔧 código y pruebas listos · ⏳ aprobación para el push | Vigilar cuántas noches salen sin tickets y si se forman las soñadoras. |
 | 4 | Plan de pago de API-Football | ⏸️ en espera | Solo si 1-3 no alcanzan. Revisar precio antes. |
 
 ## Bitácora

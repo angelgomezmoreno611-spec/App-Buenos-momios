@@ -54,7 +54,7 @@ class Api {
     return data['batch'] == null ? null : Batch(data['batch'] as Json);
   }
 
-  /// Tandas en juego (máximo 2 por semana), la más reciente primero. La API
+  /// Tandas con tickets activos, la más reciente primero. La API
   /// antigua solo devolvía `batch`.
   Future<List<Batch>> ticketBatches() async {
     if (demo) {

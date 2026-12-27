@@ -83,7 +83,7 @@ void main() {
       ],
     });
     expect(batch.regularTickets.length, 1);
-    final risky = batch.specialTicket!;
+    final risky = batch.specialTickets.single;
     expect(
       [risky.title, risky.lineLabel, risky.legs],
       ['El arriesgado del día', 'mixto', 4],
@@ -122,7 +122,7 @@ void main() {
         },
       ],
     });
-    final dreamer = batch.specialTicket!;
+    final dreamer = batch.specialTickets.single;
     expect(batch.regularTickets.length, 3);
     expect(
       [

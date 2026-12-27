@@ -83,6 +83,20 @@ export function dreamerTicket(fixtures, history, { now, usedIds, number, alt15 =
     probability: selections.reduce((p, x) => p * x.prediction.probability, 1) };
 }
 
+// "La soñadora 1.5": exactamente 16 over 1.5 con partidos que no usa ningún otro ticket de la
+// tanda. Ensamble ≥0.79 en prueba: 83.2% BSD (4064), 82.5% Football Charts (3668).
+// Ticket ≈ 0.84^16 ≈ 6% (1 de cada 16), suponiendo independencia.
+export const DREAMER_15 = Object.freeze({ name: 'La soñadora 1.5', market: 'OVER_1_5', picks: 16, min: 0.80 });
+export function dreamer15Ticket(alt15, { usedIds, number }) {
+  const used = new Set(usedIds), { picks, min, name } = DREAMER_15;
+  const selections = alt15.filter(x => !used.has(x.match.id) && x.prediction.probability >= min)
+    .sort((a, b) => b.prediction.probability - a.prediction.probability || a.match.id.localeCompare(b.match.id))
+    .slice(0, picks).map(({ form, ...x }) => x);
+  if (selections.length < picks) return null;
+  return { id: randomUUID(), number, kind: 'dreamer15', name, status: 'pending', selections, threshold: min,
+    probability: selections.reduce((p, x) => p * x.prediction.probability, 1) };
+}
+
 export function generateBatch(snapshot, { now = Date.now(), timeZone, minProbability = 0.65, mode = 'live', excludedIds = [],
   market = 'OVER_2_5', legs = 3, evidence = null, maxTickets = 4, dreamer = false, day = null, sameDay = false, days = sameDay ? 1 : null,
   ticketThresholds = null, backupOnly = [], blocked15 = [] } = {}) {
@@ -178,6 +192,9 @@ export function generateBatch(snapshot, { now = Date.now(), timeZone, minProbabi
   // La soñadora (opcional), con partidos que no usaron los tickets normales.
   const extra = dreamer ? dreamerTicket(window, snapshot.history, {
     now, number: tickets.length + 1, usedIds: [...usedIds], alt15: ticketThresholds && market === 'OVER_2_5' ? alt15 : null, backupOnly }) : null;
+  const extra15 = dreamer && ticketThresholds && market === 'OVER_2_5' ? dreamer15Ticket(alt15, {
+    number: tickets.length + (extra ? 2 : 1), usedIds: [...usedIds, ...(extra?.selections.map(x => x.match.id) ?? [])] }) : null;
+  const specials = [extra, extra15].filter(Boolean), specialIds = new Set(specials.flatMap(t => t.selections.map(x => x.match.id)));
   return {
     id: randomUUID(), day: batchDate, mode, sameDay: days === 1, ...(days ? { days, until: addDays(batchDate, days - 1) } : {}),
     createdAt: new Date(now).toISOString(), sourceUpdatedAt: snapshot.fetchedAt,
@@ -186,18 +203,19 @@ export function generateBatch(snapshot, { now = Date.now(), timeZone, minProbabi
     // La evidencia solo describe al modelo con el mismo mercado y umbral con que se midió.
     ...(evidence && evidence.threshold === minProbability && evidence.market === market ? { evidence }
       : market === 'OVER_2_5' && minProbability === MODEL_EVIDENCE.threshold ? { evidence: MODEL_EVIDENCE } : {}),
-    tickets: extra ? [...tickets, extra] : tickets, eligibleMatches: candidates.length, missingMatches: ticketThresholds ? unformed * legs : Math.max(0, tiers.length * legs - candidates.length),
-    rejections: extra ? finalRejections.filter(r => !extra.selections.some(x => x.match.id === r.matchId)) : finalRejections, warnings: [
+    tickets: [...tickets, ...specials], eligibleMatches: candidates.length, missingMatches: ticketThresholds ? unformed * legs : Math.max(0, tiers.length * legs - candidates.length),
+    rejections: finalRejections.filter(r => !specialIds.has(r.matchId)), warnings: [
       ...(snapshot.warnings ?? []),
       ...(mode === 'demo' ? ['DEMOSTRACIÓN: equipos, resultados y probabilidades sintéticos.'] : []),
       'Probabilidades estimadas solo con marcadores históricos; sin garantía de ganancias.',
       'Probabilidad del ticket calculada suponiendo independencia; pueden existir correlaciones.',
       'Sin cuotas actuales: no se calcula valor esperado ni rentabilidad.',
-      ...([...tickets, ...(extra ? [extra] : [])].some(t => t.selections.some(x => x.prediction.modelVersion?.startsWith('form-af-v1'))) ? [FORM_EVIDENCE] : []),
+      ...([...tickets, ...specials].some(t => t.selections.some(x => x.prediction.modelVersion?.startsWith('form-af-v1'))) ? [FORM_EVIDENCE] : []),
       ...(tickets.some(t => t.selections.some(x => x.market === 'OVER_1_5') && market === 'OVER_2_5')
         ? [`Respaldo over 1.5: si faltan over 2.5 en un ticket, cada uno se cambia por 2 over 1.5 con probabilidad de al menos la raíz del umbral (≈${Math.sqrt(floor).toFixed(2)} para ${floor}), para conservar la probabilidad del ticket.`] : []),
       ...(extra ? [`${DREAMER.name}: ${[['OVER_2_5', '2.5'], ['OVER_1_5', '1.5']].map(([m, l]) => [extra.selections.filter(x => x.market === m).length, l])
-        .filter(([c]) => c).map(([c, l]) => `${c} over ${l}`).join(' + ')}, probabilidad conjunta estimada ${Math.round(extra.probability * 100)}%. Alto riesgo.`] : [])
+        .filter(([c]) => c).map(([c, l]) => `${c} over ${l}`).join(' + ')}, probabilidad conjunta estimada ${Math.round(extra.probability * 100)}%. Alto riesgo.`] : []),
+      ...(extra15 ? [`${DREAMER_15.name}: 16 over 1.5, probabilidad conjunta estimada ${Math.round(extra15.probability * 100)}%. Alto riesgo.`] : [])
     ]
   };
 }
@@ -243,7 +261,16 @@ export function activeTickets(batch, now = Date.now(), staleMs = 4 * 86_400_000)
     && Math.max(...t.selections.map(x => Date.parse(x.match.kickoff))) > now - staleMs);
 }
 
-const ticketName = t => t.kind === 'dreamer' ? t.name ?? 'La soñadora' : `ticket ${t.number}`;
+// Una tanda impide crear otra mientras tenga tickets activos, pero solo hasta su último día:
+// a las 23:45 de ese día (`day` ya es el siguiente) se dan por resueltos aunque falten
+// resultados, porque algunas fuentes los publican con retraso.
+export function blockingBatches(batches, day, now = Date.now(), timeZone) {
+  return batches.filter(b => activeTickets(b, now).length && lastDay(b, timeZone) >= day);
+}
+export const lastDay = (b, timeZone) => b.until ?? b.tickets.flatMap(t => t.selections.map(x => dayKey(Date.parse(x.match.kickoff), timeZone)))
+  .reduce((a, d) => d > a ? d : a, b.day);
+
+const ticketName = t => t.kind?.startsWith('dreamer') ? t.name ?? 'La soñadora' : `ticket ${t.number}`;
 const joinList = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`;
 
 // Aviso diario (23:45) con el estado de la tanda en juego.
@@ -262,7 +289,7 @@ export function statusNotice(batch, now = Date.now()) {
 }
 
 const dm = d => `${d.slice(8)}/${d.slice(5, 7)}`;
-// Varias tandas en juego (máximo 2 por semana): un renglón por tanda, más reciente primero.
+// Varias tandas con tickets activos (p. ej. una anterior sin resultados): un renglón por tanda, más reciente primero.
 export function statusNoticeAll(batches, now = Date.now()) {
   const live = batches.filter(b => activeTickets(b, now).length);
   if (live.length === 1) return statusNotice(live[0], now);
@@ -270,20 +297,16 @@ export function statusNoticeAll(batches, now = Date.now()) {
   return { title: `${active} tickets siguen activos en ${live.length} tandas`,
     body: live.map(b => `Tanda del ${dm(b.day)}: ${statusNotice(b, now).body}`).join('\n') };
 }
-// Ya hubo el máximo de tandas en la semana y ninguna sigue en juego.
-export function waitNotice(nextDay) {
-  return { title: 'Tus tickets ya se resolvieron', body: `La próxima tanda sale el ${dm(nextDay)} (máximo 2 tandas por semana).` };
-}
 
-// Aviso de tanda nueva. `previous`: la última tanda; `others`: tandas que siguen en juego.
+// Aviso de tanda nueva. `previous`: la última tanda; `others`: tandas cuyos resultados aún no llegan.
 export function newBatchNotice(batch, previous = null, timeZone = 'America/Mazatlan', others = [], now = Date.now()) {
   const count = batch.tickets.length;
   const won = previous?.tickets.filter(t => t.status === 'won').length ?? 0;
   const live = others.filter(b => activeTickets(b, now).length);
-  const before = live.length ? `Sigue en juego tu tanda del ${live.map(b => dm(b.day)).join(' y del ')}. `
+  const before = live.length ? `Aún no se actualizan los resultados de tu tanda del ${live.map(b => dm(b.day)).join(' y del ')}. `
     : previous ? (won ? `Tu tanda anterior terminó con ${won} ticket${won > 1 ? 's' : ''} ganado${won > 1 ? 's' : ''}. ` : 'Tus tickets anteriores ya se resolvieron. ') : '';
   if (!count) return { title: 'Sin tickets nuevos por ahora', body: `${before}No hubo partidos con la probabilidad suficiente; mañana se vuelve a intentar.` };
   const days = batch.tickets.flatMap(t => t.selections.map(x => dayKey(Date.parse(x.match.kickoff), timeZone))).sort();
   const span = days.length ? (days[0] === days.at(-1) ? ` Partidos del ${dm(days[0])}.` : ` Partidos del ${dm(days[0])} al ${dm(days.at(-1))}.`) : '';
-  return { title: 'Tus nuevos tickets ya están listos 🎟️', body: `${before}${count} ticket${count > 1 ? 's' : ''} nuevo${count > 1 ? 's' : ''}.${span}` };
+  return { title: 'Tus nuevos tickets ya están listos 🎟️', body: `${before}Aquí están tus nuevos tickets: ${count}.${span}` };
 }

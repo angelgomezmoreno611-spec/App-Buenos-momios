@@ -1,4 +1,4 @@
-import { generateBatch, batchDay, addDays, resultOf, voidPostponed, DREAMER, activeTickets, statusNoticeAll, waitNotice, newBatchNotice } from './tickets.js';
+import { generateBatch, batchDay, addDays, resultOf, voidPostponed, DREAMER, DREAMER_15, activeTickets, blockingBatches, lastDay, statusNoticeAll, newBatchNotice } from './tickets.js';
 import { deliverNotifications } from './push.js';
 import { lambdaFromOver15, featuresFromHistory } from './apifootball.js';
 import { findSameMatch, STALE_MS, NEAR_MS } from './fallback.js';
@@ -7,6 +7,7 @@ import { oldbSnapshot, oldbResults, OLDB_LEAGUES, OLDB_VALIDATION, OLDB_ATTRIBUT
 import { syncFc, fcBlocked, FC_ATTRIBUTION } from './footballcharts.js';
 import { bsdEvents, bsdBlocked, absencesOf, BSD_CROSS, BSD_STRENGTH, BSD_ENSEMBLE_ONLY, BSD_LEAGUES, BSD_ATTRIBUTION, BSD_ABSENCE_EXTRA } from './bsd.js';
 import { fitStrength } from './strength.js';
+import { syncBooks } from './books.js';
 
 const DAY = 86_400_000;
 // Ligas de año natural (Brasileirão): la temporada AAAA se juega de abril a diciembre.
@@ -19,7 +20,7 @@ export function previousSeason(now = Date.now(), league = '') {
   return (d.getUTCMonth() >= 6 ? year : year - 1) - 1;
 }
 
-export async function runJob(kind, { repo, provider, push, timeZone, minProbability, csvLeagues, csvSync, market, legs, maxTickets, evidence, openLiga, dreamer, sameDay, days = sameDay ? 1 : null, weeklyMax = 2, ticketThresholds, backupOnly = [], fc = null, bsd = null, afEnabled, now = Date.now() }) {
+export async function runJob(kind, { repo, provider, push, timeZone, minProbability, csvLeagues, csvSync, market, legs, maxTickets, evidence, openLiga, dreamer, sameDay, days = sameDay ? 1 : null, ticketThresholds, backupOnly = [], fc = null, bsd = null, books = null, afEnabled, now = Date.now() }) {
   const owner = await repo.acquireLock();
   if (!owner) return { skipped: true, reason: 'Hay otra tarea ejecutándose o se está respetando el límite del proveedor' };
   const deadline = Date.now() + 45_000;
@@ -36,16 +37,15 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
           return { queued, ...(delivery ? { sent: delivery.sent, failed: delivery.failed } : {}) };
         } catch (error) { return { error: error.message }; }
       };
-      // Máximo `weeklyMax` tandas en 7 días (contando la de hoy). Mientras haya cupo sale
-      // una tanda nueva aunque otra siga en juego (sin repetir partidos); sin cupo, solo
-      // se avisa el estado de las que siguen en juego o cuándo sale la próxima.
+      // Sin tanda nueva mientras la anterior tenga tickets activos (solo se avisa su estado).
+      // Tope: la noche de su último día se dan por resueltos aunque falten resultados.
       const recent = repo.batchesSince ? await repo.batchesSince(addDays(day, -12)) : [await repo.latestBatch?.()].filter(Boolean);
       const latest = recent[0] ?? null, live = recent.filter(b => activeTickets(b, now).length);
-      const week = recent.filter(b => b.day >= addDays(day, -(7 - 1))).sort((a, b) => a.day.localeCompare(b.day));
-      if (week.length >= weeklyMax) {
-        const next = addDays(week[week.length - weeklyMax].day, 7);
+      const blocking = blockingBatches(recent, day, now, timeZone);
+      if (blocking.length) {
+        const next = addDays(blocking.map(b => lastDay(b, timeZone)).sort().at(-1), 1); // a más tardar
         return { batchId: latest.id, kept: true, active: live.map(b => ({ day: b.day, tickets: activeTickets(b, now).map(t => t.number) })), nextBatch: next,
-          notice: await notify(`status:${day}`, latest.id, live.length ? statusNoticeAll(live, now) : waitNotice(next)) };
+          notice: await notify(`status:${day}`, latest.id, statusNoticeAll(live, now)) };
       }
       const excludedIds = await repo.usedMatches(now);
       const snapshot = await provider.snapshot(now);
@@ -172,16 +172,20 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       let publishedId;
       try { publishedId = await repo.publish(batch); }
       catch (error) {
-        // Sin la migración 008 la base rechaza La soñadora: se publica sin ella.
-        if (!batch.tickets.some(t => t.kind === 'dreamer')) throw error;
-        batch.tickets = batch.tickets.filter(t => t.kind !== 'dreamer');
-        batch.warnings = [...batch.warnings.filter(w => !w.startsWith(DREAMER.name)), `${DREAMER.name} no se pudo publicar en esta tanda.`];
-        publishedId = await repo.publish(batch);
+        // Si la base rechaza un ticket especial (p. ej. falta su migración), se publica sin él.
+        let failure = error;
+        for (const [kind, name] of [['dreamer15', DREAMER_15.name], ['dreamer', DREAMER.name]]) {
+          if (publishedId || !batch.tickets.some(t => t.kind === kind)) continue;
+          batch.tickets = batch.tickets.filter(t => t.kind !== kind);
+          batch.warnings = [...batch.warnings.filter(w => !w.startsWith(`${name}:`)), `${name} no se pudo publicar en esta tanda.`];
+          try { publishedId = await repo.publish(batch); } catch (e) { failure = e; }
+        }
+        if (!publishedId) throw failure;
       }
       // Solo se avisa una tanda que se acaba de crear (publish devuelve el id existente si ya había).
       const notice = publishedId === batch.id ? await notify(`new:${batch.id}`, batch.id, newBatchNotice(batch, latest, timeZone, live, now)) : null;
-      return { batchId: publishedId, tickets: batch.tickets.filter(t => t.kind !== 'dreamer').length,
-        dreamer: batch.tickets.some(t => t.kind === 'dreamer'), missingMatches: batch.missingMatches, ...(notice ? { notice } : {}) };
+      return { batchId: publishedId, tickets: batch.tickets.filter(t => !t.kind?.startsWith('dreamer')).length,
+        dreamer: batch.tickets.some(t => t.kind === 'dreamer'), dreamer15: batch.tickets.some(t => t.kind === 'dreamer15'), missingMatches: batch.missingMatches, ...(notice ? { notice } : {}) };
     }
     if (kind === 'settle') {
       const pending = await repo.pendingMatches(now);
@@ -328,6 +332,11 @@ export async function runJob(kind, { repo, provider, push, timeZone, minProbabil
       if (!fit.matches) return { skipped: true, reason: 'Sin resultados guardados' };
       await repo.storeRatings(fit);
       return { teams: fit.teams.length, matches: fit.matches, mu: +fit.mu.toFixed(3), home: +fit.home.toFixed(3) };
+    }
+    if (kind === 'books') {
+      // ¿1xBet y Melbet ya tienen los partidos publicados que faltan por jugarse? Una consulta por casa.
+      if (!books?.get) return { skipped: true, reason: 'Falta ODDSPAPI_KEY' };
+      return syncBooks({ repo, get: books.get, now });
     }
     if (kind === 'notify') return deliverNotifications(repo, push, deadline);
     throw new Error('Tarea desconocida');

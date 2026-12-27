@@ -97,7 +97,7 @@ class TicketCard extends StatelessWidget {
                   ),
                   if (ticket.threshold != null)
                     Text(
-                      'Cada over 2.5 con ${(ticket.threshold! * 100).round()}% o más',
+                      'Cada over ${ticket.lineLabel == '1.5' && ticket.kind == 'dreamer15' ? '1.5' : '2.5'} con ${(ticket.threshold! * 100).round()}% o más',
                       style: const TextStyle(color: tintaSuave, fontSize: 13),
                     ),
                   const SizedBox(height: 10),

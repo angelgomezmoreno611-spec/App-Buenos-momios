@@ -9,6 +9,7 @@ import { MARKETS } from './tickets.js';
 import { OLDB_LEAGUES, defaultOldbLeagues } from './openliga.js';
 import { FC_LEAGUES, FC_BASE } from './footballcharts.js';
 import { BSD_LEAGUES, BSD_BASE, BSD_REPLACES } from './bsd.js';
+import { oddsPapiGet } from './books.js';
 import { EVIDENCE } from './model.js';
 
 // football-data.org: las ligas que BSD toma (Bundesliga, Eredivisie) se quitan.
@@ -38,10 +39,7 @@ export function configuredApp(env = process.env) {
   }
   const minProbability = ticketThresholds?.[0] ?? Number(env.MIN_PROBABILITY ?? (market === 'OVER_1_5' ? 0.8 : 0.67));
   // Días que abarca una tanda (1 = solo el día de la tanda; 7 = una semana).
-  const days = Number(env.TICKET_DAYS ?? 7);
-  // Máximo de tandas nuevas en 7 días (puede haber varias en juego a la vez).
-  const weeklyMax = Number(env.TICKET_WEEKLY_MAX ?? 2);
-  if (!Number.isInteger(weeklyMax) || weeklyMax < 1 || weeklyMax > 7) throw new Error('TICKET_WEEKLY_MAX debe estar entre 1 y 7');
+  const days = Number(env.TICKET_DAYS ?? 2);
   if (!Number.isInteger(days) || days < 1 || days > 7) throw new Error('TICKET_DAYS debe estar entre 1 y 7');
   // Bzzoiro Sports Data (BSD_TOKEN): BSD_COMPETITIONS cambia las ligas ("none" desactiva;
   // ids como "18,52" o "bsd-18"). Las ligas que toma se quitan de CSV y Football Charts.
@@ -94,6 +92,9 @@ export function configuredApp(env = process.env) {
     if (!response.ok) throw new Error(`BSD: HTTP ${response.status}`);
     return response.json();
   } } : null;
+  // OddsPapi (gratis, 250 consultas/mes): qué partidos tienen ya 1xBet y Melbet.
+  const oddsPapiKey = env.ODDSPAPI_KEY?.trim();
+  const books = oddsPapiKey ? { get: oddsPapiGet(oddsPapiKey) } : null;
   // Un proveedor por instancia de la API, creado solo cuando un job lo necesita.
   // Auth, historial y lectura de tickets funcionan sin token de fútbol.
   let football;
@@ -104,12 +105,12 @@ export function configuredApp(env = process.env) {
     return football ??= new FootballData({ token: env.FOOTBALL_DATA_TOKEN.trim(), competitions: fdCompetitions,
       fetcher: async (url, options) => Response.json(await footballHttp.get('football-data', url, options.headers)) });
   };
-  return createApp({ ...common, csvLeagues, openLiga, market, legs, minProbability, ticketThresholds, backupOnly, fc, bsd,
+  return createApp({ ...common, csvLeagues, openLiga, market, legs, minProbability, ticketThresholds, backupOnly, fc, bsd, books,
     maxTickets: ticketThresholds?.length ?? maxTickets,
     // Ticket "La soñadora" (6 over 2.5): TICKET_DREAMER=false lo apaga.
     dreamer: env.TICKET_DREAMER?.trim() !== 'false',
     // Partidos de los próximos `days` días (hora local); la tanda sigue hasta resolverse.
-    days, weeklyMax,
+    days,
     // Descubrimiento de partidos con API-Football (plan gratuito); AF_DISCOVERY=false lo apaga.
     apiFootball: env.API_FOOTBALL_KEY?.trim() && env.AF_DISCOVERY?.trim() !== 'false' ? { key: env.API_FOOTBALL_KEY.trim() } : null, evidence: EVIDENCE[market] ?? null,
     repo: new SupabaseRepository({ url: env.SUPABASE_URL,

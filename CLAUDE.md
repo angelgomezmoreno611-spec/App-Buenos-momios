@@ -93,18 +93,20 @@ Además, el ticket especial **"La soñadora"** (`dreamerTicket`, `kind: 'dreamer
 6 over 2.5 (8 hasta el 2026-12-27; ≥0.67 desde 2026-12-10, antes 0.60; también en partidos de API-Football; mismo respaldo de 2 over 1.5
 con ≥0.82 por cada over 2.5 que falte, hasta 12 partidos; migraciones 012 y 017) con partidos que no usan los normales; `TICKET_DREAMER=false` lo
 apaga. Requiere migración 008; si la base lo rechaza, la tanda se publica sin él.
+**"La soñadora 1.5"** (`dreamer15Ticket`, `kind: 'dreamer15'`, migración 023): exactamente 16 over 1.5 con ≥0.80,
+con partidos que no usa ningún otro ticket; se forma al final y `TICKET_DREAMER=false` también la apaga.
 "El arriesgado del día" (`kind: 'risky'`) ya no se genera, pero la base y la app
 siguen leyendo tandas antiguas con él. La API liquida según el mercado de cada
 selección y el tamaño (`legs`) de cada ticket.
-**Tandas de varios días**: entran partidos de los `TICKET_DAYS` (1–7, por defecto 7) días
-locales desde el día de la tanda (la demo usa 72 h). Una tanda sigue en juego mientras le
-quede un ticket activo (`activeTickets`: pendiente/revisión y último partido hace <4 días).
-**Máximo 2 tandas en 7 días** (`TICKET_WEEKLY_MAX`): cada noche generate (23:45) crea una
-tanda nueva si hay cupo, aunque otra siga en juego (sin repetir partidos), y avisa "Tus
-nuevos tickets ya están listos" (`new:<id>`); sin cupo, avisa el estado de las que siguen
-en juego (`statusNoticeAll`, clave `status:<día>`) o cuándo sale la próxima. Los avisos se
-envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más reciente) y `batches`
-(además las que siguen en juego); la app muestra un selector "Tanda del dd/mm".
+**Tandas de 2 días** (`TICKET_DAYS`, 1–7, por defecto 2; 7 hasta el 2026-12-27): entran partidos de los días locales
+desde el día de la tanda (la demo usa 72 h). **No sale otra tanda mientras quede un ticket activo** (`activeTickets`:
+pendiente/revisión y último partido hace <4 días), con un tope (`blockingBatches`, `tickets.js`): a las 23:45 del último día
+de la tanda se dan por resueltos aunque falten resultados y sale la nueva, con el aviso «Aún no se actualizan los
+resultados de tu tanda del dd/mm. Aquí están tus nuevos tickets» (`new:<id>`). Si se resuelven antes, sale esa misma
+noche. Mientras esperan, avisa su estado (`statusNoticeAll`, clave `status:<día>`). settle sigue liquidando la tanda
+anterior. Ya no hay máximo semanal (`TICKET_WEEKLY_MAX` se quitó). Los avisos se envían en la misma ejecución.
+`/api/tickets` devuelve `batch` (la más reciente) y `batches` (además las que tienen tickets activos); la app muestra
+un selector "Tanda del dd/mm".
 
 **Backend** (`backend/`, Node ESM sin framework, sin dependencias de runtime):
 - `src/config.js` → `configuredApp(env)` es el único punto de cableado: según
@@ -115,7 +117,7 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   de lectura arranca sin `FOOTBALL_DATA_TOKEN`; solo los jobs lo exigen (503).
 - Flujo de tickets: `model.js` (Poisson con suavizado, no calibrado) →
   `tickets.js` (`generateBatch`, `ticketStatus`) → `jobs.js` (`runJob` para
-  `history`/`csv`/`fc`/`bsd`/`ratings`/`generate`/`settle`/`notify`, llamados por `/api/jobs/*`
+  `history`/`csv`/`fc`/`bsd`/`ratings`/`books`/`generate`/`settle`/`notify`, llamados por `/api/jobs/*`
   con `CRON_SECRET`; `discover` va aparte, en `discover.js`;
   `history` guarda la temporada anterior en `match_history` y `generate` la combina
   con la temporada actual) →
@@ -190,6 +192,11 @@ envían en la misma ejecución. `/api/tickets` devuelve `batch` (la más recient
   Saudi), si no usa el principal. Bundesliga y Eredivisie salen de
   football-data (`BSD_REPLACES.fd`, `fdCompetitionsFor`). Probados y descartados: filtro de consenso
   entre modelos y recorte de goleadas.
+- `src/books.js`: ¿1xBet y Melbet ya tienen el partido? Job `books` (06:55, 14:55 y 22:55 UTC, migración 023) con
+  OddsPapi (`ODDSPAPI_KEY`, gratis, **250 consultas/mes**; gasta 2 por vuelta, no añadir más de 4 vueltas al día):
+  una consulta por casa da todos sus partidos con cuotas; se emparejan por nombre y ±3 h y se guardan en
+  `book_listings`; `/api/tickets` los añade como `books` en cada selección. Sin clave responde `skipped`. La app
+  (`lib/books.dart`) lo muestra en el detalle, con botón que copia el equipo y abre la casa. No usa cuotas.
 - `src/fallback.js` + `settleFallback` (jobs.js): lo que su fuente no liquida se busca en `bsd_matches`
   por nombres de equipos (±36 h, `sameTeam`); aplazado/cancelado en BSD → revisión; sin resultado en
   ninguna fuente 3 días después del inicio → revisión (se corrige sola si aparece después).

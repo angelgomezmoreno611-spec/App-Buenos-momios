@@ -2,9 +2,10 @@
 
 App Flutter con selecciones explicadas para **over 2.5 goles**: tres goles o más
 en 90 minutos más descuento. La API Node.js publica tandas de tres tickets de
-tres partidos (mínimo 67% por partido) y un ticket especial de seis, «La
-soñadora». Si faltan partidos, cada over 2.5 se puede sustituir por dos over 1.5.
-Una tanda abarca hasta siete días y salen como máximo dos por semana. La API
+tres partidos (mínimo 67% por partido) y dos especiales: «La soñadora» (seis) y
+«La soñadora 1.5» (16 over 1.5). Si faltan partidos, cada over 2.5 se puede sustituir por dos over 1.5.
+Una tanda abarca dos días y no sale otra hasta que se resuelva o termine su
+segundo día. La API
 también consulta resultados y envía avisos.
 
 ## Continuar el desarrollo
@@ -56,7 +57,8 @@ de la app se guarda localmente; la API demo no almacena tandas de usuarios.
    `CRON_SECRET` requiere al menos 32 caracteres. El token de fútbol es necesario
    para los jobs de generación/liquidación; la API de lectura puede arrancar
    mientras falta ese token. `BSD_TOKEN` y `FOOTBALL_CHARTS_KEY` añaden más ligas
-   a los tickets. Las variables `TICKET_*` son opcionales: sin definirlas se usan
+   a los tickets. `ODDSPAPI_KEY` indica si 1xBet y
+   Melbet ya tienen cada partido. Las variables `TICKET_*` son opcionales: sin definirlas se usan
    los valores actuales. Firebase es opcional si no se envían avisos.
 3. Arrancar el backend con `npm run dev` y disponer de una URL HTTPS para el
    cliente real. En web, configurar `ALLOWED_ORIGIN` con el origen del cliente.
